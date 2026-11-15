@@ -214,6 +214,9 @@ def ler_config(caminho):
     config["_projeto"] = (caminho.parent / config["projeto"]).resolve()
     if not config.get("bracos"):
         raise SystemExit("o CONFIG precisa de ao menos um braço em 'bracos'")
+    alvo = config.get("rodadas")
+    if alvo is not None and (type(alvo) is not int or alvo < 1):
+        raise SystemExit("'rodadas' do CONFIG, se houver, é um inteiro de 1 para cima (o n por braço)")
     return config
 
 
@@ -466,10 +469,14 @@ def _barrar_mistura(config, nums):
         raise SystemExit(f"versões do claude misturadas: {versoes}; refaça numa versão só")
     gravadas = {p.name for p, _ in nums}
     ultimo = max(int(p.name.rsplit("-", 1)[1]) for p, _ in nums)
-    faltam = [f"{b}-{i}" for i in range(1, ultimo + 1) for b in config["bracos"]
+    alvo = config.get("rodadas")
+    if alvo and ultimo > alvo:
+        raise SystemExit(f"rodada além do n={alvo} do CONFIG (até {ultimo}): apague as que sobram")
+    faltam = [f"{b}-{i}" for i in range(1, max(ultimo, alvo or 0) + 1) for b in config["bracos"]
               if f"{b}-{i}" not in gravadas]
     if faltam:
-        raise SystemExit(f"n desigual entre os braços, faltam {faltam}: rode 'medir.py rodar' de novo")
+        quanto = f"o CONFIG exige n={alvo} por braço" if alvo else "n desigual entre os braços"
+        raise SystemExit(f"{quanto}, faltam {faltam}: rode 'medir.py rodar' de novo")
     return modelo
 
 
@@ -558,7 +565,7 @@ def main(argv=None):
         bracos = [argv[3]] if len(argv) == 4 else list(config["bracos"])
         if any(b not in config["bracos"] for b in bracos):
             raise SystemExit(__doc__)
-        rodar(config, int(argv[2]) if len(argv) >= 3 else 5, bracos)
+        rodar(config, int(argv[2]) if len(argv) >= 3 else config.get("rodadas", 5), bracos)
     elif argv[:1] == ["contar"] and len(argv) == 2:
         contar(ler_config(argv[1]))
     else:

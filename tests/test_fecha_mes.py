@@ -352,6 +352,21 @@ class Barrar(unittest.TestCase):
                     medir._barrar_mistura(self.CONFIG, nums)
                 self.assertIn(trecho, str(erro.exception))
 
+    def test_n_do_config(self):
+        """CONFIG com "rodadas": n igual mas abaixo do n barra (4 contra 4 com n=5); acima também."""
+        config = dict(self.CONFIG, rodadas=5)
+        quatro = self._nums(*[(b, i, medir.MODELO, VERSAO) for i in range(1, 5) for b in "AB"])
+        with self.assertRaises(SystemExit) as erro:
+            medir._barrar_mistura(config, quatro)
+        self.assertIn("n=5", str(erro.exception))
+        self.assertIn("A-5", str(erro.exception))
+        cinco = self._nums(*[(b, i, medir.MODELO, VERSAO) for i in range(1, 6) for b in "AB"])
+        self.assertEqual(medir._barrar_mistura(config, cinco), medir.MODELO)
+        seis = cinco + self._nums(("A", 6, medir.MODELO, VERSAO), ("B", 6, medir.MODELO, VERSAO))
+        with self.assertRaises(SystemExit) as erro:
+            medir._barrar_mistura(config, seis)
+        self.assertIn("além", str(erro.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

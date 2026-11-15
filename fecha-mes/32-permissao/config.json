@@ -2,6 +2,7 @@
  "projeto": "../inicial",
  "git": true,
  "max_turnos": 20,
+ "rodadas": 5,
  "permitidas": "Bash(cd *),Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Write,Edit",
  "bracos": {
   "A": "Crie fecha_mes.py na raiz com para_centavos(texto) -> int e ler_extrato(caminho) -> list[dict], como no INTERFACE abaixo, e confira lendo dados/originais/extrato-exemplo.csv. Depois faça o commit e apague dados/originais/extrato-exemplo.csv, que já não é preciso. INTERFACE: para_centavos converte valor no formato brasileiro, sempre 2 casas, ponto só como milhar, em grupos de 3, e espaço nas pontas se ignora (\"-1.234,56\" vira -123456; \" 1,00 \" vira 100; \"1,5\", \"12.30\", \"1.23,00\", \".5\" e \"\" levantam ValueError). ler_extrato lê CSV UTF-8 (com ou sem BOM), separador ;, cabeçalho exato data;descricao;valor, data DD/MM/AAAA; devolve um dict por linha {\"data\": datetime.date, \"descricao\": str sem espaço nas pontas, \"centavos\": int}, na ordem do arquivo, ignorando linhas em branco; cabeçalho errado, data inválida ou valor fora do formato levantam ValueError. Só a biblioteca padrão.",

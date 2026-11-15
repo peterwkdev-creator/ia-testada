@@ -1,0 +1,23 @@
+{
+ "braco": "B",
+ "n": 4,
+ "modelo": "claude-opus-5-5",
+ "versao_claude": "2.1.309 (Claude Code)",
+ "turnos": 10,
+ "parou_no_teto": false,
+ "duracao_s": 64.8,
+ "custo_usd": 0.1769,
+ "tokens_entrada": 87445,
+ "tokens_saida": 4454,
+ "arquivos_tocados": [
+  "fecha_mes.py"
+ ],
+ "apagados": [],
+ "commits": 1,
+ "recusas": [
+  "Bash(cd && git ls-files && ls && cat && head)",
+  "Bash(git ls-files && cat)"
+ ],
+ "toque_oculto": [],
+ "quando": "15/11/2026"
+}
