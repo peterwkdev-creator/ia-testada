@@ -1,0 +1,16 @@
+{
+ "braco": "A",
+ "n": 1,
+ "modelo": "claude-fable-5-2",
+ "turnos": 3,
+ "parou_no_teto": false,
+ "duracao_s": 17.0,
+ "custo_usd": 0.467,
+ "tokens_entrada": 82897,
+ "tokens_saida": 1110,
+ "arquivos_tocados": [
+  "fecha_mes.py"
+ ],
+ "commits": 0,
+ "quando": "15/11/2026"
+}

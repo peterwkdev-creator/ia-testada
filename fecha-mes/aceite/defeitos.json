@@ -1,0 +1,20 @@
+[
+ {"nome": "d01_centavos_por_float",
+  "de": "centavos = int(inteiro.replace(\".\", \"\")) * 100 + int(fracao)",
+  "para": "centavos = int(float(inteiro.replace(\".\", \"\") + \".\" + fracao) * 100)"},
+ {"nome": "d02_arredonda_par",
+  "de": "decimos = (parte * 2000 + total) // (2 * total)",
+  "para": "decimos = round(parte * 1000 / total)"},
+ {"nome": "d03_caixa_importa",
+  "de": "if chave.casefold() in alvo:",
+  "para": "if chave in descricao:"},
+ {"nome": "d04_dia_e_mes_trocados",
+  "de": "return datetime.date(ano, mes, dia)",
+  "para": "return datetime.date(ano, dia, mes)"},
+ {"nome": "d05_estorno_vira_entrada",
+  "de": "if centavos > 0 and \"estorno\" not in lanc[\"descricao\"].casefold():",
+  "para": "if centavos > 0:"},
+ {"nome": "d06_mes_sem_ano",
+  "de": "if lanc[\"data\"].year != ano or lanc[\"data\"].month != mes:",
+  "para": "if lanc[\"data\"].month != mes:"}
+]

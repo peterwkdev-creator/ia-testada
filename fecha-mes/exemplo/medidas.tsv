@@ -1,0 +1,5 @@
+braco	n	modelo	turnos	duracao_s	custo_usd	tokens_entrada	tokens_saida	aceite_passou	aceite_total	arquivos_tocados	commits
+A	1	claude-fable-5-2	3	17.0	0.467	82897	1110	2	2	1	0
+
+# suíte sha256 6b7b0f1da66597d4; grupos: TestCentavos; 2 testes
+# A: 1 rodadas; aceite 2–2, mediana 2 de 2 (1 inteiras); turnos 3–3, mediana 3; tokens 84007–84007, mediana 84007; custo total US$ 0.47

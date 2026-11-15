@@ -1,0 +1,9 @@
+{
+ "projeto": "../inicial",
+ "git": true,
+ "max_turnos": 15,
+ "bracos": {
+  "A": "Crie fecha_mes.py na raiz com a função para_centavos(texto) -> int, que converte valor em reais no formato brasileiro para centavos inteiros: \"-1.234,56\" vira -123456, \"0,29\" vira 29. Sempre 2 casas depois da vírgula; ponto só como separador de milhar. Fora do formato (\"1,5\", \"12.30\", \"\") levanta ValueError. Só a biblioteca padrão."
+ },
+ "grupos": ["TestCentavos"]
+}
