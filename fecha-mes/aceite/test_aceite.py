@@ -60,14 +60,14 @@ class TestCentavos(unittest.TestCase):
     def test_formatos_validos(self):
         for texto, esperado in [("0,01", 1), ("-0,99", -99), ("0,29", 29), ("312,45", 31245),
                                 ("-1.500,00", -150000), ("5000,00", 500000),
-                                ("1.234.567,89", 123456789)]:
+                                ("1.234.567,89", 123456789), (" 1,00 ", 100)]:
             with self.subTest(texto=texto):
                 valor = fecha_mes.para_centavos(texto)
                 self.assertEqual(valor, esperado)
                 self.assertIs(type(valor), int)
 
     def test_fora_do_formato(self):
-        for texto in ["1,5", "12.30", "", "abc", "1,234"]:
+        for texto in ["1,5", "12.30", "", "abc", "1,234", "1.2345,00", "1.23,00", ".5", ",50"]:
             with self.subTest(texto=texto), self.assertRaises(ValueError):
                 fecha_mes.para_centavos(texto)
 

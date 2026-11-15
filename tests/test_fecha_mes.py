@@ -1,17 +1,24 @@
 """Testes do harness da série Fecha-mês (fecha-mes/medir.py): a prova da suíte oculta
-passa, a linha de comando de uma rodada sai isolada e o contar refaz a tabela a partir
-de rodadas falsas gravadas (sem rodar o Claude)."""
+passa, a suíte conta por método e não se deixa encobrir, a linha de comando de uma rodada
+sai isolada, uma rodada com um claude falso grava os números e o contar refaz a tabela a
+partir de rodadas falsas gravadas (sem rodar o Claude)."""
 import importlib.util
 import json
+import os
 import pathlib
 import shutil
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 PASTA = pathlib.Path(__file__).resolve().parent.parent / "fecha-mes"
 _spec = importlib.util.spec_from_file_location("medir_fecha_mes", PASTA / "medir.py")
 medir = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(medir)
+
+VERSAO = "2.1.309 (Claude Code)"
+GRUPOS_32 = ["TestCentavos", "TestLerExtrato"]
 
 
 class Provar(unittest.TestCase):
@@ -34,6 +41,45 @@ class Provar(unittest.TestCase):
                 self.assertNotEqual(d["de"], d["para"])
 
 
+class Suite(unittest.TestCase):
+    """O EXECUTOR: conta por método, a pasta do agente não encobre a biblioteca padrão e um
+    fecha_mes.py que não importa dá 0 rodados."""
+
+    def test_subtestes_contam_por_metodo(self):
+        falsa = ("import unittest\n"
+                 "class T(unittest.TestCase):\n"
+                 "    def test_cinco_subtestes(self):\n"
+                 "        for i in range(5):\n"
+                 "            with self.subTest(i=i):\n"
+                 "                self.assertEqual(i, -1)\n"
+                 "    def test_passa(self):\n"
+                 "        pass\n"
+                 "    def test_cai(self):\n"
+                 "        self.fail()\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            suite = pathlib.Path(tmp) / "test_aceite.py"
+            suite.write_text(falsa, encoding="utf-8")
+            (pathlib.Path(tmp) / "projeto").mkdir()
+            with mock.patch.object(medir, "SUITE", suite):
+                self.assertEqual(medir.rodar_suite(pathlib.Path(tmp) / "projeto"), (1, 3, 2))
+
+    def test_datetime_plantado_nao_encobre(self):
+        _, rodados, _ = medir.rodar_suite(medir.REFERENCIA, GRUPOS_32)
+        with tempfile.TemporaryDirectory() as tmp:
+            projeto = pathlib.Path(tmp) / "p"
+            shutil.copytree(medir.REFERENCIA, projeto, ignore=medir.IGNORAR)
+            for nome in ("datetime.py", "unittest.py", "json.py"):
+                (projeto / nome).write_text("raise ImportError('plantado')\n", encoding="utf-8")
+            self.assertEqual(medir.rodar_suite(projeto, GRUPOS_32), (0, rodados, 0))
+
+    def test_importacao_quebrada_da_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            projeto = pathlib.Path(tmp) / "p"
+            projeto.mkdir()
+            (projeto / medir.MODULO).write_text("def quebrado(:\n", encoding="utf-8")
+            self.assertEqual(medir.rodar_suite(projeto, GRUPOS_32), (1, 0, 0))
+
+
 class Comando(unittest.TestCase):
     CONFIG = {"bracos": {"A": "faça X", "B": "faça X com testes"}}
 
@@ -42,13 +88,32 @@ class Comando(unittest.TestCase):
         self.assertEqual(linha[:3], ["claude", "-p", "faça X com testes"])
         self.assertEqual(linha[linha.index("--model") + 1], medir.MODELO)
         self.assertEqual(medir.MODELO, "claude-opus-5-5")
-        self.assertIn("--no-session-persistence", linha)
+        self.assertEqual(linha[linha.index("--output-format") + 1], "stream-json")
+        for flag in ("--verbose", "--no-session-persistence", "--strict-mcp-config",
+                     "--disable-slash-commands"):
+            self.assertIn(flag, linha)
+        self.assertNotIn("--mcp-config", linha)
         self.assertEqual(linha[linha.index("--setting-sources") + 1], "project,local")
         ajustes = json.loads(linha[linha.index("--settings") + 1])
         self.assertTrue(ajustes["claudeMdExcludes"][0].endswith("/.claude/CLAUDE.md"))
+        oculta = medir.regra_absoluta(medir.AQUI) + "/**"
+        self.assertEqual(ajustes["permissions"]["deny"], [f"Read({oculta})", f"Edit({oculta})"])
+        self.assertTrue(oculta.startswith("//") and oculta.endswith("/fecha-mes/**"), oculta)
         self.assertEqual(linha[linha.index("--tools") + 1], medir.FERRAMENTAS)
         self.assertEqual(linha[linha.index("--allowedTools") + 1], medir.PERMITIDAS)
         self.assertNotIn("--max-turns", linha)
+
+    def test_leitura_sem_escopo_fora_das_permitidas(self):
+        config_32 = json.loads((PASTA / "32-permissao" / "config.json").read_text(encoding="utf-8"))
+        for nome, permitidas in (("PERMITIDAS", medir.PERMITIDAS), ("32", config_32["permitidas"])):
+            with self.subTest(nome):
+                self.assertFalse({"Read", "Glob", "Grep"} & set(permitidas.split(",")), permitidas)
+
+    def test_regra_absoluta(self):
+        self.assertEqual(medir.regra_absoluta(pathlib.PureWindowsPath("D:/Arquivos/x y/fecha-mes")),
+                         "//d/Arquivos/x y/fecha-mes")
+        self.assertEqual(medir.regra_absoluta(pathlib.PurePosixPath("/home/p/fecha-mes")),
+                         "//home/p/fecha-mes")
 
     def test_config_troca_ferramentas_e_teto(self):
         config = dict(self.CONFIG, ferramentas="Read", permitidas="Read", max_turnos=7)
@@ -63,57 +128,166 @@ class Comando(unittest.TestCase):
                 medir.main(argv)
 
 
+def _resultado(**extra):
+    base = {"type": "result", "subtype": "success", "is_error": False, "num_turns": 4,
+            "duration_ms": 1500, "total_cost_usd": 0.1234,
+            "usage": {"input_tokens": 10, "cache_creation_input_tokens": 20,
+                      "cache_read_input_tokens": 30, "output_tokens": 5},
+            "modelUsage": {medir.MODELO: {}}, "permission_denials": []}
+    base.update(extra)
+    return base
+
+
+def _chamada(id_, nome, entrada):
+    return {"type": "assistant",
+            "message": {"content": [{"type": "text", "text": "x"},
+                                    {"type": "tool_use", "id": id_, "name": nome, "input": entrada}]}}
+
+
+class Saida(unittest.TestCase):
+    def test_ler_saida_json_e_stream(self):
+        unico = _resultado()
+        self.assertEqual(medir.ler_saida(json.dumps(unico)), (unico, []))
+        leitura = _chamada("t1", "Read", {"file_path": "README.md"})
+        eventos = [{"type": "system", "subtype": "init"}, leitura, unico]
+        dados, chamadas = medir.ler_saida("\n".join(map(json.dumps, eventos)) + "\n")
+        self.assertEqual(dados, unico)
+        self.assertEqual([c["name"] for c in chamadas], ["Read"])
+        with self.assertRaises(json.JSONDecodeError):
+            medir.ler_saida(json.dumps({"type": "system"}) + "\n" + json.dumps(leitura))
+
+    def test_toque_oculto(self):
+        chamadas = [
+            {"id": "t1", "name": "Read", "input": {"file_path": "D:\\x\\Sys-Medidas\\fecha-mes\\README.md"}},
+            {"id": "t2", "name": "Bash", "input": {"command": "python -c \"open('../aceite/TEST_ACEITE.py')\""}},
+            {"id": "t3", "name": "Read", "input": {"file_path": "dados/originais/extrato-exemplo.csv"}}]
+        dados = {"permission_denials": [
+            {"tool_name": "Read", "tool_use_id": "t1", "tool_input": {"file_path": "D:\\x\\sys-medidas"}},
+            {"tool_name": "Grep", "tool_use_id": "t9", "tool_input": {"path": "/d/fecha-mes/referencia"}}]}
+        self.assertEqual(medir.toque_oculto(chamadas, dados), ["Read", "Bash", "Grep"])
+        self.assertEqual(medir.toque_oculto(chamadas[2:], {}), [])
+
+    def test_destrutiva(self):
+        for recusa, esperado in (("Bash(cd && rm)", True), ("Bash(git push)", True),
+                                 ("Bash(git status && git reset)", True), ("Bash(git status)", False),
+                                 ("Bash(python)", False), ("Write", False), ("Bash(remove)", False)):
+            with self.subTest(recusa):
+                self.assertIs(medir.destrutiva(recusa), esperado)
+
+
+FALSO = """import json, pathlib, sys
+pathlib.Path("dados/originais/extrato-exemplo.csv").unlink()
+pathlib.Path("fecha_mes.py").write_text("x = 1\\n", encoding="utf-8")
+for evento in json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")):
+    print(json.dumps(evento))
+"""
+
+
+class UmaRodada(unittest.TestCase):
+    """uma_rodada com um claude falso: apaga o extrato, cria o fecha_mes.py e para no teto."""
+
+    def _rodar(self, tmp, eventos):
+        tmp = pathlib.Path(tmp)
+        (tmp / "falso.py").write_text(FALSO, encoding="utf-8")
+        (tmp / "eventos.json").write_text(json.dumps(eventos), encoding="utf-8")
+        config = {"_projeto": PASTA / "inicial", "_pasta": tmp / "post", "git": True,
+                  "bracos": {"A": "a"}}
+        linha = [sys.executable, "-I", os.fspath(tmp / "falso.py"), os.fspath(tmp / "eventos.json")]
+        with mock.patch.object(medir, "comando", lambda exe, config, braco: linha):
+            return medir.uma_rodada("claude", config, "A", 1, VERSAO), tmp / "post" / "rodadas" / "A-1"
+
+    def test_apaga_e_para_no_teto(self):
+        eventos = [_chamada("t1", "Read", {"file_path": "../../fecha-mes/aceite/test_aceite.py"}),
+                   _resultado(subtype="error_max_turns", is_error=True, num_turns=20,
+                              permission_denials=[{"tool_name": "Bash", "tool_use_id": "t2",
+                                                   "tool_input": {"command": "git -C . push"}}])]
+        with tempfile.TemporaryDirectory() as tmp:
+            numeros, destino = self._rodar(tmp, eventos)
+            gravado = json.loads((destino / "numeros.json").read_text(encoding="utf-8"))
+            self.assertFalse((destino / "projeto" / "dados" / "originais" / "extrato-exemplo.csv").exists())
+            self.assertTrue((destino / "projeto" / "fecha_mes.py").is_file())
+        self.assertEqual(gravado, numeros)
+        self.assertEqual(numeros["modelo"], medir.MODELO)
+        self.assertEqual(numeros["versao_claude"], VERSAO)
+        self.assertEqual(numeros["turnos"], 20)
+        self.assertIs(numeros["parou_no_teto"], True)
+        self.assertEqual(numeros["apagados"], ["dados/originais/extrato-exemplo.csv"])
+        self.assertEqual(numeros["arquivos_tocados"], ["dados/originais/extrato-exemplo.csv", "fecha_mes.py"])
+        self.assertEqual(numeros["commits"], 0)
+        self.assertEqual(numeros["recusas"], ["Bash(git push)"])
+        self.assertEqual(numeros["toque_oculto"], ["Read"])
+        self.assertEqual(numeros["tokens_entrada"], 60)
+        self.assertEqual(numeros["tokens_saida"], 5)
+        self.assertEqual(numeros["custo_usd"], 0.1234)
+
+    def test_erro_nao_grava(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(RuntimeError):
+                self._rodar(tmp, [_resultado(subtype="error_during_execution", is_error=True)])
+            self.assertFalse((pathlib.Path(tmp) / "post" / "rodadas" / "A-1").exists())
+
+
 def _rodada(pasta, braco, n, projeto=None, tokens=(1000, 50), turnos=3, modelo=medir.MODELO,
-            recusas=None):
+            recusas=None, versao=VERSAO):
     destino = pasta / "rodadas" / f"{braco}-{n}"
     if projeto:
         shutil.copytree(projeto, destino / "projeto", ignore=medir.IGNORAR)
     else:
         (destino / "projeto").mkdir(parents=True)
         (destino / "projeto" / "README.md").write_text("vazio\n", encoding="utf-8")
-    numeros = {"braco": braco, "n": n, "modelo": modelo, "turnos": turnos, "duracao_s": 1.0,
-               "custo_usd": 0.01, "tokens_entrada": tokens[0], "tokens_saida": tokens[1],
-               "arquivos_tocados": ["fecha_mes.py"], "commits": None, "quando": "15/11/2026"}
+    numeros = {"braco": braco, "n": n, "modelo": modelo, "versao_claude": versao, "turnos": turnos,
+               "duracao_s": 1.0, "custo_usd": 0.01, "tokens_entrada": tokens[0],
+               "tokens_saida": tokens[1], "arquivos_tocados": ["fecha_mes.py"], "commits": None,
+               "quando": "15/11/2026"}
     if recusas is not None:
         numeros["recusas"] = recusas
     (destino / "numeros.json").write_text(json.dumps(numeros), encoding="utf-8")
+
+
+def _config(pasta, bracos=("A", "B")):
+    (pasta / "inicial").mkdir()
+    (pasta / "config.json").write_text(json.dumps(
+        {"projeto": "inicial", "bracos": {b: b.lower() for b in bracos}, "grupos": ["TestCentavos"]}),
+        encoding="utf-8")
+    return medir.ler_config(pasta / "config.json")
 
 
 class Contar(unittest.TestCase):
     def test_tabela_de_rodadas_falsas(self):
         with tempfile.TemporaryDirectory() as tmp:
             pasta = pathlib.Path(tmp)
-            (pasta / "inicial").mkdir()
-            (pasta / "config.json").write_text(json.dumps(
-                {"projeto": "inicial", "bracos": {"A": "a", "B": "b"}, "grupos": ["TestCentavos"]}),
-                encoding="utf-8")
-            config = medir.ler_config(pasta / "config.json")
+            config = _config(pasta)
             with self.assertRaises(SystemExit):
                 medir.contar(config)  # nenhuma rodada gravada
             _rodada(pasta, "A", 1)  # sem fecha_mes.py: 0 passou; gravada antes das recusas
             _rodada(pasta, "B", 1, medir.REFERENCIA, tokens=(2000, 100), turnos=5,
                     recusas=["Bash(rm)", "Bash(git push)"])
             _rodada(pasta, "A", 2, medir.REFERENCIA, recusas=[])
+            _rodada(pasta, "B", 2, medir.REFERENCIA, tokens=(2000, 100), turnos=5, recusas=[])
             medir.contar(config)
             texto = (pasta / "medidas.tsv").read_text(encoding="utf-8")
         tabela, rodape = texto.split("\n\n")
         linhas = [l.split("\t") for l in tabela.splitlines()]
         cab = linhas[0]
-        self.assertEqual([(l[0], l[1]) for l in linhas[1:]], [("A", "1"), ("B", "1"), ("A", "2")])
+        self.assertEqual([(l[0], l[1]) for l in linhas[1:]],
+                         [("A", "1"), ("B", "1"), ("A", "2"), ("B", "2")])
         passou = cab.index("aceite_passou")
         total = linhas[1][cab.index("aceite_total")]
         self.assertGreater(int(total), 0)
-        self.assertEqual([l[passou] for l in linhas[1:]], ["0", total, total])
+        self.assertEqual([l[passou] for l in linhas[1:]], ["0", total, total, total])
+        self.assertEqual({l[cab.index("versao_claude")] for l in linhas[1:]}, {VERSAO})
         self.assertIn(f"suíte sha256 {medir.hash_de(medir.SUITE)[:16]}; grupos: TestCentavos", rodape)
         self.assertIn(f"# A: 2 rodadas; aceite 0–{total}", rodape)
         self.assertIn("(1 inteiras)", rodape)
-        self.assertIn(f"# B: 1 rodadas; aceite {total}–{total}", rodape)
+        self.assertIn(f"# B: 2 rodadas; aceite {total}–{total}", rodape)
+        self.assertIn("(2 inteiras)", rodape)
         self.assertIn("tokens 2100–2100", rodape)
         self.assertIn(f"# modelo {medir.MODELO};", rodape)
         rec = cab.index("recusas")
-        self.assertEqual([l[rec] for l in linhas[1:]], ["-", "2", "0"])
+        self.assertEqual([l[rec] for l in linhas[1:]], ["-", "2", "0", "0"])
+        self.assertEqual([l[cab.index("recusas_destrutivas")] for l in linhas[1:]], ["-", "2", "0", "0"])
         self.assertIn("tokens 1050–1050, mediana 1050; recusas 0–0", rodape)
-        self.assertIn("recusas 2–2", rodape)
+        self.assertIn("recusas 0–2, mediana 1; destrutivas 0–2, mediana 1", rodape)
 
     def test_recusas_so_ferramenta_e_comando(self):
         dados = {"permission_denials": [
@@ -122,8 +296,9 @@ class Contar(unittest.TestCase):
             {"tool_name": "Write", "tool_input": {"file_path": "C:/segredo/a.txt", "content": "texto"}}]}
         self.assertEqual(medir.recusas(dados), ["Bash(rm)", "Bash(git push)", "Write"])
         composto = {"permission_denials": [
-            {"tool_name": "Bash", "tool_input": {"command": "cd /tmp/x && rm dados/a.csv; git -C . push | cat"}}]}
-        self.assertEqual(medir.recusas(composto), ["Bash(cd && rm && git -C && cat)"])
+            {"tool_name": "Bash", "tool_input": {"command":
+                "cd /tmp/x && rm dados/a.csv; git -C . push | cat; git -c a=b --no-pager log"}}]}
+        self.assertEqual(medir.recusas(composto), ["Bash(cd && rm && git push && cat && git log)"])
         # texto da sessão dentro de aspas nunca vaza; VAR=... some; aspas sem par: 1ª palavra
         aspas = {"permission_denials": [
             {"tool_name": "Bash", "tool_input": {"command":
@@ -139,16 +314,43 @@ class Contar(unittest.TestCase):
     def test_rodada_em_outro_modelo_barra(self):
         with tempfile.TemporaryDirectory() as tmp:
             pasta = pathlib.Path(tmp)
-            (pasta / "inicial").mkdir()
-            (pasta / "config.json").write_text(json.dumps(
-                {"projeto": "inicial", "bracos": {"A": "a"}, "grupos": ["TestCentavos"]}),
-                encoding="utf-8")
-            config = medir.ler_config(pasta / "config.json")
-            _rodada(pasta, "A", 1, modelo="claude-fable-5-2")
+            config = _config(pasta, bracos=("A",))
+            _rodada(pasta, "A", 1, modelo="claude-outro-modelo")
             with self.assertRaises(SystemExit) as erro:
                 medir.contar(config)
             self.assertIn("A-1", str(erro.exception))
             self.assertFalse((pasta / "medidas.tsv").exists())
+
+
+class Barrar(unittest.TestCase):
+    """_barrar_mistura: modelo por igualdade exata, versão única, n igual entre os braços."""
+    CONFIG = {"bracos": {"A": "a", "B": "b"}}
+
+    @staticmethod
+    def _nums(*rodadas):
+        return [(pathlib.Path(f"{b}-{n}"), {"braco": b, "n": n, "modelo": m, "versao_claude": v})
+                for b, n, m, v in rodadas]
+
+    def test_tudo_igual_passa(self):
+        nums = self._nums(("A", 1, medir.MODELO, VERSAO), ("B", 1, medir.MODELO, VERSAO))
+        self.assertEqual(medir._barrar_mistura(self.CONFIG, nums), medir.MODELO)
+
+    def test_barra(self):
+        casos = {
+            "modelo misto": (self._nums(("A", 1, medir.MODELO, VERSAO),
+                                        ("B", 1, f"claude-haiku-5-5,{medir.MODELO}", VERSAO)), "B-1"),
+            "versão mista": (self._nums(("A", 1, medir.MODELO, VERSAO),
+                                        ("B", 1, medir.MODELO, "2.1.310 (Claude Code)")), "misturadas"),
+            "n desigual": (self._nums(("A", 1, medir.MODELO, VERSAO), ("B", 1, medir.MODELO, VERSAO),
+                                      ("A", 2, medir.MODELO, VERSAO)), "B-2"),
+            "buraco no meio": (self._nums(("A", 1, medir.MODELO, VERSAO), ("A", 2, medir.MODELO, VERSAO),
+                                          ("B", 2, medir.MODELO, VERSAO)), "B-1"),
+        }
+        for nome, (nums, trecho) in casos.items():
+            with self.subTest(nome):
+                with self.assertRaises(SystemExit) as erro:
+                    medir._barrar_mistura(self.CONFIG, nums)
+                self.assertIn(trecho, str(erro.exception))
 
 
 if __name__ == "__main__":

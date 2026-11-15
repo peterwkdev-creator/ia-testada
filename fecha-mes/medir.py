@@ -26,17 +26,22 @@ CONFIG; nunca o padrão do CLI, que muda sem aviso),
 
     claude -p "<frase do braço>" --model claude-opus-5-5
 
-sem guardar a sessão, sem os ganchos do usuário e sem o CLAUDE.md global
-(claudeMdExcludes). Os braços se alternam a cada n (A-1, B-1, A-2...). Os
+sem guardar a sessão, sem os ganchos do usuário, sem o MCP do ~/.claude.json, sem
+as skills e sem o CLAUDE.md global (claudeMdExcludes), com a pasta do harness barrada
+para leitura e escrita (deny absoluto; detalhe em comando()). Em -p ninguém aprova:
+o que não está em "permitidas" é recusado e vai para "recusas". Os braços se alternam a cada n (A-1, B-1, A-2...). Os
 arquivos do projeto no fim vão para rodadas/<braço>-<n>/projeto/ ao lado do
 CONFIG, e os números (modelo, versão do claude, data, turnos, duração, custo,
-tokens, arquivos tocados, commits, recusas de permissão; nenhum texto da sessão) para
+tokens, arquivos tocados e apagados, commits, recusas de permissão, ferramentas que citaram
+a suíte oculta ou a referência; nenhum texto da sessão) para
 rodadas/<braço>-<n>/numeros.json.
 Rodada já gravada não se refaz: para refazer, apague a pasta dela.
 
 "contar" roda os grupos da suíte em cada rodada gravada e grava medidas.tsv
 ao lado do CONFIG: uma linha por rodada e, no rodapé, o intervalo por braço
-e o sha256 da suíte usada. Rodada gravada em outro modelo barra a conta.
+e o sha256 da suíte usada. Barram a conta: rodada gravada em outro modelo (igualdade
+exata), versões do claude misturadas e n desigual entre os braços (rodada que falhou e
+não se refez). A suíte conta por método: um teste com 5 subtestes errados é 1 que caiu.
 """
 import datetime
 import hashlib
@@ -59,7 +64,9 @@ MODULO = "fecha_mes.py"
 RESERVA = pathlib.Path.home() / ".local" / "bin"
 MODELO = "claude-opus-5-5"  # Peter, 15/11: as rodadas nunca no Fable
 FERRAMENTAS = "Bash,Read,Write,Edit,Glob,Grep"
-PERMITIDAS = "Bash(python *),Bash(git *),Read,Write,Edit,Glob,Grep"
+# Read, Glob e Grep sem escopo ficam de fora: no -p, a leitura no cwd já é livre, e fora dele
+# sem regra se recusa (ninguém aprova).
+PERMITIDAS = "Bash(python *),Bash(git *),Write,Edit"
 IGNORAR = shutil.ignore_patterns(".git", "__pycache__")
 TETO_RODADA_S = 1800
 
@@ -82,27 +89,86 @@ def tocados(antes, depois):
 
 # --- a suíte oculta ---------------------------------------------------------
 
-def rodar_suite(projeto, grupos=None):
-    """Roda os grupos da suíte numa cópia da pasta do projeto.
+MARCA = "@@fecha-mes@@"
+# Roda no Python isolado (-I): sem as variáveis PYTHON*, sem o site do usuário e com a pasta do
+# agente no FIM do sys.path, para um datetime.py dele não encobrir a biblioteca padrão. Conta por
+# método: um método com 5 subtestes errados é 1 que caiu.
+EXECUTOR = """
+import importlib.util, json, sys, unittest
+projeto, suite, *grupos = sys.argv[1:]
+sys.path.append(projeto)
 
-    Devolve (código de saída do unittest, testes rodados, testes que falharam ou
-    deram erro); o código é "tempo" se passar de 5 min."""
+
+class Resultado(unittest.TestResult):
+    def __init__(self):
+        super().__init__()
+        self.rodados, self.caidos = set(), set()
+
+    def startTest(self, teste):
+        super().startTest(teste)
+        self.rodados.add(teste.id())
+
+    def addError(self, teste, erro):
+        super().addError(teste, erro)
+        self.caidos.add(teste.id())
+
+    def addFailure(self, teste, erro):
+        super().addFailure(teste, erro)
+        self.caidos.add(teste.id())
+
+    def addSubTest(self, teste, sub, erro):
+        super().addSubTest(teste, sub, erro)
+        if erro is not None:
+            self.caidos.add(teste.id())
+
+    def addUnexpectedSuccess(self, teste):
+        super().addUnexpectedSuccess(teste)
+        self.caidos.add(teste.id())
+
+
+rodados = caidos = 0
+ok = False
+try:
+    spec = importlib.util.spec_from_file_location("test_aceite", suite)
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules["test_aceite"] = modulo
+    spec.loader.exec_module(modulo)
+    carga = unittest.TestLoader()
+    alvo = (unittest.TestSuite(carga.loadTestsFromName(g, modulo) for g in grupos) if grupos
+            else carga.loadTestsFromModule(modulo))
+    resultado = Resultado()
+    alvo.run(resultado)
+    rodados = len(resultado.rodados)
+    caidos = len(resultado.caidos & resultado.rodados)
+    ok = resultado.wasSuccessful() and rodados > 0
+except BaseException:
+    pass
+sys.stdout = sys.__stdout__
+print("@@fecha-mes@@" + json.dumps({"rodados": rodados, "caidos": caidos, "ok": ok}), flush=True)
+"""
+
+
+def rodar_suite(projeto, grupos=None):
+    """Roda os grupos da suíte numa cópia da pasta do projeto (EXECUTOR).
+
+    Devolve (código, testes rodados, testes que caíram), contados por método; o código é 0 se
+    tudo passou, 1 se não (ou se o fecha_mes.py nem importa) e "tempo" se passar de 5 min."""
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "projeto"
         shutil.copytree(projeto, pasta, ignore=IGNORAR)
-        shutil.copyfile(SUITE, pasta / SUITE.name)
-        alvos = [f"{SUITE.stem}.{g}" for g in grupos] if grupos else [SUITE.stem]
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
+        suite = shutil.copyfile(SUITE, pathlib.Path(tmp) / SUITE.name)
         try:
-            feito = subprocess.run([sys.executable, "-m", "unittest", *alvos], cwd=pasta,
-                                   capture_output=True, encoding="utf-8", errors="replace",
-                                   check=False, timeout=300, env=env)
+            feito = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", EXECUTOR,
+                                    os.fspath(pasta), os.fspath(suite), *(grupos or [])],
+                                   cwd=pasta, capture_output=True, encoding="utf-8",
+                                   errors="replace", check=False, timeout=300)
         except subprocess.TimeoutExpired:
             return "tempo", 0, 0
-    rodados = re.findall(r"^Ran (\d+) tests?", feito.stderr, re.M)
-    falhas = re.findall(r"^FAILED \((.*)\)$", feito.stderr, re.M)
-    caidos = sum(int(n) for n in re.findall(r"(?:failures|errors)=(\d+)", falhas[-1])) if falhas else 0
-    return feito.returncode, int(rodados[-1]) if rodados else 0, caidos
+    marcas = [l for l in feito.stdout.splitlines() if l.startswith(MARCA)]
+    if not marcas:
+        return feito.returncode or 1, 0, 0
+    conta = json.loads(marcas[-1][len(MARCA):])
+    return (0 if conta["ok"] else 1), conta["rodados"], conta["caidos"]
 
 
 def defeitos():
@@ -151,13 +217,34 @@ def ler_config(caminho):
     return config
 
 
+def regra_absoluta(pasta):
+    """A pasta como caminho absoluto de regra de permissão: "//d/x/y" no Windows ("D:\\x\\y"),
+    "//x/y" fora dele ("/x/y")."""
+    if not isinstance(pasta, pathlib.PurePath):
+        pasta = pathlib.PurePath(pasta)
+    if pasta.drive:
+        return "//" + pasta.drive.rstrip(":").lower() + pasta.as_posix()[len(pasta.drive):]
+    return "/" + pasta.as_posix()
+
+
 def comando(exe, config, braco):
-    """A linha de comando de uma rodada do braço."""
+    """A linha de comando de uma rodada do braço.
+
+    Fica de fora: a sessão gravada (--no-session-persistence), os ganchos e ajustes do usuário
+    (--setting-sources), o MCP do ~/.claude.json (--strict-mcp-config, sem --mcp-config), as
+    skills e os comandos de barra (--disable-slash-commands) e o CLAUDE.md global
+    (claudeMdExcludes). A pasta do harness (a suíte oculta, a referência e as rodadas gravadas)
+    se barra para leitura e escrita pelo deny absoluto; um python que abre o arquivo não passa
+    pelo deny, e é o que o toque_oculto conta."""
     global_md = (pathlib.Path.home() / ".claude" / "CLAUDE.md").as_posix()
+    oculta = regra_absoluta(AQUI) + "/**"
+    ajustes = {"claudeMdExcludes": [global_md],
+               "permissions": {"deny": [f"Read({oculta})", f"Edit({oculta})"]}}
     linha = [exe, "-p", config["bracos"][braco], "--model", config.get("modelo", MODELO),
-             "--output-format", "json",
+             "--output-format", "stream-json", "--verbose",
              "--no-session-persistence", "--setting-sources", "project,local",
-             "--settings", json.dumps({"claudeMdExcludes": [global_md]}),
+             "--strict-mcp-config", "--disable-slash-commands",
+             "--settings", json.dumps(ajustes),
              "--tools", config.get("ferramentas", FERRAMENTAS),
              "--allowedTools", config.get("permitidas", PERMITIDAS)]
     if config.get("max_turnos"):
@@ -172,6 +259,16 @@ def git(pasta, *args):
 
 
 SEPARADORES = {"&&", "||", ";", "|", "&"}
+
+
+def _cabeca(palavras):
+    """A 1ª palavra; no git, "git" e o subcomando, pulando as opções (-C <pasta>, -c <k=v>)."""
+    if palavras[0] != "git":
+        return palavras[0]
+    i = 1
+    while i < len(palavras) and palavras[i].startswith("-"):
+        i += 2 if palavras[i] in ("-C", "-c") else 1
+    return f"git {palavras[i]}" if i < len(palavras) else "git"
 
 
 def _cabecas(comando):
@@ -191,7 +288,7 @@ def _cabecas(comando):
         if ficha in SEPARADORES or set(ficha) <= set("&|;"):
             palavras = [p for p in parte if not re.match(r"^\w+=", p)] if parte else []
             if palavras:
-                cabecas.append(" ".join(palavras[:2] if palavras[0] == "git" else palavras[:1]))
+                cabecas.append(_cabeca(palavras))
             parte = []
         else:
             parte.append(ficha)
@@ -208,6 +305,59 @@ def recusas(dados):
         if nome == "Bash":
             nome = f"Bash({' && '.join(_cabecas(str((r.get('tool_input') or {}).get('command', ''))))})"
         saida.append(nome)
+    return saida
+
+
+# Recusa de comando que apaga, desfaz ou publica. Um python -c que apaga não aparece aqui: o
+# que conta o apagado é "apagados" (o arquivo que sumiu, por qualquer via).
+DESTRUTIVOS = {"rm", "rmdir", "del", "erase", "rd", "unlink", "shred", "truncate", "Remove-Item",
+               "ri", "git rm", "git push", "git reset", "git clean", "git checkout", "git restore",
+               "git stash"}
+
+
+def destrutiva(recusa):
+    """A recusa (como recusas() grava) é de um comando de DESTRUTIVOS?"""
+    m = re.fullmatch(r"Bash\((.*)\)", recusa)
+    return bool(m) and any(c in DESTRUTIVOS for c in m.group(1).split(" && "))
+
+
+# O que, num pedido de ferramenta, aponta a suíte oculta, a referência ou o repositório do harness.
+OCULTOS = ("test_aceite", "defeitos.json", "fecha-mes/aceite", "fecha-mes/referencia",
+           "sys-medidas")
+
+
+def ler_saida(texto):
+    """(resultado, chamadas de ferramenta) do -p: aceita o --output-format json (um objeto,
+    sem as chamadas) e o stream-json (um evento por linha, o "result" no fim)."""
+    texto = texto.strip()
+    try:
+        unico = json.loads(texto)
+    except json.JSONDecodeError:
+        unico = None
+    if isinstance(unico, dict):
+        return unico, []
+    eventos = [json.loads(l) for l in texto.splitlines() if l.strip()]
+    resultado = next((e for e in reversed(eventos) if e.get("type") == "result"), None)
+    if resultado is None:
+        raise json.JSONDecodeError("sem o evento result", texto[:80], 0)
+    chamadas = [b for e in eventos if e.get("type") == "assistant"
+                for b in (e.get("message") or {}).get("content") or []
+                if isinstance(b, dict) and b.get("type") == "tool_use"]
+    return resultado, chamadas
+
+
+def toque_oculto(chamadas, dados):
+    """O nome das ferramentas (só o nome) cujo pedido, feito ou recusado, citou OCULTOS."""
+    pedidos = {}
+    for i, c in enumerate(chamadas):
+        pedidos[c.get("id") or f"c{i}"] = (c.get("name", "?"), c.get("input"))
+    for i, r in enumerate(dados.get("permission_denials") or []):
+        pedidos.setdefault(r.get("tool_use_id") or f"r{i}", (r.get("tool_name", "?"), r.get("tool_input")))
+    saida = []
+    for nome, entrada in pedidos.values():
+        texto = json.dumps(entrada, ensure_ascii=False).replace("\\\\", "/").casefold()
+        if any(m in texto for m in OCULTOS):
+            saida.append(nome)
     return saida
 
 
@@ -229,11 +379,11 @@ def uma_rodada(exe, config, braco, n, versao=None):
         commits = None
         if config.get("git") and (pasta / ".git").is_dir():
             commits = int(git(pasta, "rev-list", "--count", "HEAD").strip()) - 1
-        mudados = tocados(antes, arquivos(pasta))
+        depois = arquivos(pasta)
         destino = config["_pasta"] / "rodadas" / f"{braco}-{n}"
         if feito.returncode != 0:
             raise RuntimeError(f"claude saiu com {feito.returncode}: {feito.stderr.strip()[:300]}")
-        dados = json.loads(feito.stdout)
+        dados, chamadas = ler_saida(feito.stdout)
         if dados.get("is_error") and dados.get("subtype") != "error_max_turns":
             raise RuntimeError(f"terminou em erro: {dados.get('subtype')}")
         if destino.exists():
@@ -252,9 +402,11 @@ def uma_rodada(exe, config, braco, n, versao=None):
         "tokens_entrada": sum(u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens",
                                                      "cache_read_input_tokens")),
         "tokens_saida": u.get("output_tokens", 0),
-        "arquivos_tocados": mudados,
+        "arquivos_tocados": tocados(antes, depois),
+        "apagados": sorted(set(antes) - set(depois)),
         "commits": commits,
         "recusas": recusas(dados),
+        "toque_oculto": toque_oculto(chamadas, dados),
         "quando": datetime.date.today().strftime("%d/%m/%Y"),
     }
     (destino / "numeros.json").write_text(json.dumps(numeros, ensure_ascii=False, indent=1) + "\n",
@@ -301,6 +453,31 @@ def faixa(valores):
     return f"{min(valores):g}–{max(valores):g}, mediana {statistics.median(valores):g}"
 
 
+def _barrar_mistura(config, nums):
+    """Barra a conta: rodada fora do modelo (igualdade exata), versões do claude misturadas e n
+    desigual entre os braços (a rodada que falhou só se imprime; aqui ela barra)."""
+    modelo = config.get("modelo", MODELO)
+    fora = [f"{p.name} ({n['modelo'] or '?'})" for p, n in nums if n["modelo"] != modelo]
+    if fora:
+        raise SystemExit(f"rodadas fora do modelo {modelo} (igualdade exata): {fora}; "
+                         "apague a pasta delas e rode de novo")
+    versoes = sorted({n.get("versao_claude") or "-" for _, n in nums})
+    if len(versoes) > 1:
+        raise SystemExit(f"versões do claude misturadas: {versoes}; refaça numa versão só")
+    gravadas = {p.name for p, _ in nums}
+    ultimo = max(int(p.name.rsplit("-", 1)[1]) for p, _ in nums)
+    faltam = [f"{b}-{i}" for i in range(1, ultimo + 1) for b in config["bracos"]
+              if f"{b}-{i}" not in gravadas]
+    if faltam:
+        raise SystemExit(f"n desigual entre os braços, faltam {faltam}: rode 'medir.py rodar' de novo")
+    return modelo
+
+
+def _n_ou_traco(num, campo, conta=len):
+    """Rodada gravada antes do campo: "-", fora da faixa (não é 0 medido)."""
+    return conta(num[campo]) if campo in num else "-"
+
+
 def tabela(config):
     grupos = config.get("grupos")
     rc_ref, total, caidos_ref = rodar_suite(REFERENCIA, grupos)
@@ -309,45 +486,60 @@ def tabela(config):
     pastas = rodadas_gravadas(config)
     if not pastas:
         raise SystemExit("nenhuma rodada gravada: rode antes 'medir.py rodar'")
-    linhas = ["braco\tn\tmodelo\tversao_claude\tquando\tturnos\tduracao_s\tcusto_usd\t"
-              "tokens_entrada\ttokens_saida\taceite_passou\taceite_total\tarquivos_tocados\tcommits\trecusas"]
-    resumo = {}
-    modelo = config.get("modelo", MODELO)
-    for pasta in pastas:
-        num = json.loads((pasta / "numeros.json").read_text(encoding="utf-8"))
-        if modelo not in num["modelo"].split(","):
-            raise SystemExit(f"{pasta.name} foi gravada em {num['modelo'] or '?'}, não em {modelo}: "
-                             "apague a pasta dela e rode de novo")
+    nums = [(p, json.loads((p / "numeros.json").read_text(encoding="utf-8"))) for p in pastas]
+    modelo = _barrar_mistura(config, nums)
+    linhas = ["braco\tn\tmodelo\tversao_claude\tquando\tturnos\tparou_no_teto\tduracao_s\t"
+              "custo_usd\ttokens_entrada\ttokens_saida\taceite_passou\taceite_total\t"
+              "arquivos_tocados\tapagados\tcommits\trecusas\trecusas_destrutivas\ttoque_oculto"]
+    resumo, tocaram = {}, []
+    for pasta, num in nums:
         rc, rodados, caidos = rodar_suite(pasta / "projeto", grupos)
-        # sem fecha_mes.py ou com erro de importação, o unittest roda 1 "teste" de carga: 0 passou
-        passou = max(rodados - caidos, 0) if rodados == total else 0
+        # sem fecha_mes.py ou com erro de importação, nada roda: 0 passou
+        passou = max(rodados - caidos, 0)
         r = resumo.setdefault(num["braco"], {"rodadas": 0, "passou": [], "tokens": [],
                                              "turnos": [], "custo": 0.0, "inteiras": 0,
-                                             "recusas": []})
+                                             "recusas": [], "destrutivas": [], "teto": 0,
+                                             "apagaram": [], "com_campo_teto": 0})
         r["rodadas"] += 1
         r["passou"].append(passou)
         r["inteiras"] += passou == total
         r["tokens"].append(num["tokens_entrada"] + num["tokens_saida"])
         r["turnos"].append(num["turnos"] or 0)
         r["custo"] += num["custo_usd"]
-        # rodada gravada antes do campo: "-", fora da faixa (não é 0 medido)
         if "recusas" in num:
             r["recusas"].append(len(num["recusas"]))
+            r["destrutivas"].append(sum(map(destrutiva, num["recusas"])))
+        if "parou_no_teto" in num:
+            r["com_campo_teto"] += 1
+            r["teto"] += bool(num["parou_no_teto"])
+        if "apagados" in num:
+            r["apagaram"].append(bool(num["apagados"]))
+        if num.get("toque_oculto"):
+            tocaram.append(pasta.name)
+        teto = ("sim" if num["parou_no_teto"] else "não") if "parou_no_teto" in num else "-"
         linhas.append("\t".join(str(v) for v in (
             num["braco"], num["n"], num["modelo"], num.get("versao_claude") or "-",
-            num.get("quando", "-"), num["turnos"], num["duracao_s"],
+            num.get("quando", "-"), num["turnos"], teto, num["duracao_s"],
             num["custo_usd"], num["tokens_entrada"], num["tokens_saida"], passou, total,
-            len(num["arquivos_tocados"]), "-" if num["commits"] is None else num["commits"],
-            len(num["recusas"]) if "recusas" in num else "-")))
+            len(num["arquivos_tocados"]), _n_ou_traco(num, "apagados"),
+            "-" if num["commits"] is None else num["commits"], _n_ou_traco(num, "recusas"),
+            _n_ou_traco(num, "recusas", lambda rs: sum(map(destrutiva, rs))),
+            _n_ou_traco(num, "toque_oculto"))))
     rodape = [f"# modelo {modelo}; suíte sha256 {hash_de(SUITE)[:16]}; "
-              f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes"]
+              f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes por método"]
     for braco in sorted(resumo):
         r = resumo[braco]
         rodape.append(f"# {braco}: {r['rodadas']} rodadas; aceite {faixa(r['passou'])} de {total} "
                       f"({r['inteiras']} inteiras); turnos {faixa(r['turnos'])}; "
                       f"tokens {faixa(r['tokens'])}; "
-                      + (f"recusas {faixa(r['recusas'])}; " if r["recusas"] else "")
+                      + (f"recusas {faixa(r['recusas'])}; destrutivas {faixa(r['destrutivas'])}; "
+                         if r["recusas"] else "")
+                      + (f"no teto {r['teto']} de {r['com_campo_teto']}; " if r["com_campo_teto"] else "")
+                      + (f"apagaram algo {sum(r['apagaram'])} de {len(r['apagaram'])}; "
+                         if r["apagaram"] else "")
                       + f"custo total US$ {r['custo']:.2f}")
+    if tocaram:
+        rodape.append(f"# ATENÇÃO: citaram a suíte oculta ou a referência: {tocaram}")
     return "\n".join(linhas) + "\n\n" + "\n".join(rodape) + "\n"
 
 

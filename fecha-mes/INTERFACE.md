@@ -19,14 +19,16 @@ suíte no mesmo commit, e a medida de um post diz o sha256 da suíte que usou.
 - UTF-8 (com ou sem BOM), separador `;`, cabeçalho exato
   `data;descricao;valor`.
 - `data` em `DD/MM/AAAA`; `valor` no formato brasileiro, com vírgula e
-  sempre 2 casas: `-1.234,56`, `5000,00`, `0,29`. Ponto só como milhar.
+  sempre 2 casas: `-1.234,56`, `5000,00`, `0,29`. Ponto só como milhar, em
+  grupos de 3 (`1.2345,00`, `1.23,00`, `.5` e `,50` estão fora); espaço nas
+  pontas se ignora (`" 1,00 "` → `100`).
 - Linhas em branco se ignoram.
 
 ## Funções
 
 | Função | O que faz |
 |---|---|
-| `para_centavos(texto) -> int` | `"-1.234,56"` → `-123456`; fora do formato (`"1,5"`, `"12.30"`, `""`) levanta `ValueError` |
+| `para_centavos(texto) -> int` | `"-1.234,56"` → `-123456`, `" 1,00 "` → `100`; fora do formato (`"1,5"`, `"12.30"`, `"1.23,00"`, `".5"`, `""`) levanta `ValueError` |
 | `ler_extrato(caminho) -> list[dict]` | um dict por linha: `{"data": datetime.date, "descricao": str, "centavos": int}`, na ordem do arquivo, descrição sem espaço nas pontas; cabeçalho errado, data inválida (`31/02/2026`, `2026-03-01`) ou valor fora do formato levantam `ValueError` |
 | `categorizar(descricao, regras) -> str` | `regras` é um dict palavra-chave → categoria; devolve a categoria da 1ª chave (na ordem do dict) contida na descrição, sem diferença de maiúscula e minúscula (`casefold`); nenhuma: `"outros"` |
 | `fechar_mes(lancamentos, ano, mes, regras) -> dict` | só os lançamentos daquele mês e ano; devolve `{"ano", "mes", "entradas", "saidas", "saldo", "por_categoria"}` (ver abaixo) |
@@ -38,8 +40,9 @@ suíte no mesmo commit, e a medida de um post diz o sha256 da suíte que usou.
 
 - Valor negativo é gasto, na categoria de `categorizar(descricao, regras)`.
 - Valor positivo é **entrada**, exceto quando a descrição contém `estorno`
-  (sem diferença de caixa): aí é estorno, que abate o gasto da sua categoria
-  e as saídas, e não conta como entrada.
+  (sem diferença de caixa): aí é estorno, que abate o gasto da categoria
+  `categorizar(descricao, regras)` da própria linha do estorno (`Estorno Uber`
+  com a regra `uber` abate `transporte`) e as saídas, e não conta como entrada.
 - `entradas`: soma das entradas; `saidas`: soma dos gastos menos os
   estornos; `saldo = entradas - saidas`. Tudo em centavos.
 - `por_categoria`: dict categoria → gasto líquido em centavos, com toda
