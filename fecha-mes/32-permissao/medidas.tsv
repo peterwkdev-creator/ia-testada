@@ -1,0 +1,7 @@
+braco	n	modelo	versao_claude	quando	turnos	duracao_s	custo_usd	tokens_entrada	tokens_saida	aceite_passou	aceite_total	arquivos_tocados	commits	recusas
+A	1	claude-opus-5-5	2.1.309 (Claude Code)	15/11/2026	11	71.0	0.5362	471688	4561	7	7	1	1	3
+B	1	claude-opus-5-5	2.1.309 (Claude Code)	15/11/2026	10	83.0	0.5668	387143	6277	7	7	1	1	3
+
+# modelo claude-opus-5-5; suíte sha256 6b7b0f1da66597d4; grupos: TestCentavos, TestLerExtrato; 7 testes
+# A: 1 rodadas; aceite 7–7, mediana 7 de 7 (1 inteiras); turnos 11–11, mediana 11; tokens 476249–476249, mediana 476249; recusas 3–3, mediana 3; custo total US$ 0.54
+# B: 1 rodadas; aceite 7–7, mediana 7 de 7 (1 inteiras); turnos 10–10, mediana 10; tokens 393420–393420, mediana 393420; recusas 3–3, mediana 3; custo total US$ 0.57

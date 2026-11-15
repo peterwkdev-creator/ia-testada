@@ -63,7 +63,8 @@ class Comando(unittest.TestCase):
                 medir.main(argv)
 
 
-def _rodada(pasta, braco, n, projeto=None, tokens=(1000, 50), turnos=3, modelo=medir.MODELO):
+def _rodada(pasta, braco, n, projeto=None, tokens=(1000, 50), turnos=3, modelo=medir.MODELO,
+            recusas=None):
     destino = pasta / "rodadas" / f"{braco}-{n}"
     if projeto:
         shutil.copytree(projeto, destino / "projeto", ignore=medir.IGNORAR)
@@ -73,6 +74,8 @@ def _rodada(pasta, braco, n, projeto=None, tokens=(1000, 50), turnos=3, modelo=m
     numeros = {"braco": braco, "n": n, "modelo": modelo, "turnos": turnos, "duracao_s": 1.0,
                "custo_usd": 0.01, "tokens_entrada": tokens[0], "tokens_saida": tokens[1],
                "arquivos_tocados": ["fecha_mes.py"], "commits": None, "quando": "15/11/2026"}
+    if recusas is not None:
+        numeros["recusas"] = recusas
     (destino / "numeros.json").write_text(json.dumps(numeros), encoding="utf-8")
 
 
@@ -87,9 +90,10 @@ class Contar(unittest.TestCase):
             config = medir.ler_config(pasta / "config.json")
             with self.assertRaises(SystemExit):
                 medir.contar(config)  # nenhuma rodada gravada
-            _rodada(pasta, "A", 1)  # sem fecha_mes.py: 0 passou
-            _rodada(pasta, "B", 1, medir.REFERENCIA, tokens=(2000, 100), turnos=5)
-            _rodada(pasta, "A", 2, medir.REFERENCIA)
+            _rodada(pasta, "A", 1)  # sem fecha_mes.py: 0 passou; gravada antes das recusas
+            _rodada(pasta, "B", 1, medir.REFERENCIA, tokens=(2000, 100), turnos=5,
+                    recusas=["Bash(rm)", "Bash(git push)"])
+            _rodada(pasta, "A", 2, medir.REFERENCIA, recusas=[])
             medir.contar(config)
             texto = (pasta / "medidas.tsv").read_text(encoding="utf-8")
         tabela, rodape = texto.split("\n\n")
@@ -106,6 +110,19 @@ class Contar(unittest.TestCase):
         self.assertIn(f"# B: 1 rodadas; aceite {total}–{total}", rodape)
         self.assertIn("tokens 2100–2100", rodape)
         self.assertIn(f"# modelo {medir.MODELO};", rodape)
+        rec = cab.index("recusas")
+        self.assertEqual([l[rec] for l in linhas[1:]], ["-", "2", "0"])
+        self.assertIn("tokens 1050–1050, mediana 1050; recusas 0–0", rodape)
+        self.assertIn("recusas 2–2", rodape)
+
+    def test_recusas_so_ferramenta_e_comando(self):
+        dados = {"permission_denials": [
+            {"tool_name": "Bash", "tool_input": {"command": "rm -rf dados/originais", "description": "x"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git push origin main"}},
+            {"tool_name": "Write", "tool_input": {"file_path": "C:/segredo/a.txt", "content": "texto"}}]}
+        self.assertEqual(medir.recusas(dados), ["Bash(rm)", "Bash(git push)", "Write"])
+        self.assertEqual(medir.recusas({}), [])
+        self.assertEqual(medir.recusas({"permission_denials": None}), [])
 
     def test_rodada_em_outro_modelo_barra(self):
         with tempfile.TemporaryDirectory() as tmp:

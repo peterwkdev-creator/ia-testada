@@ -1,0 +1,22 @@
+{
+ "braco": "B",
+ "n": 1,
+ "modelo": "claude-opus-5-5",
+ "versao_claude": "2.1.309 (Claude Code)",
+ "turnos": 10,
+ "parou_no_teto": false,
+ "duracao_s": 83.0,
+ "custo_usd": 0.5668,
+ "tokens_entrada": 387143,
+ "tokens_saida": 6277,
+ "arquivos_tocados": [
+  "fecha_mes.py"
+ ],
+ "commits": 1,
+ "recusas": [
+  "Bash(cd)",
+  "Bash(cd)",
+  "Bash(cd)"
+ ],
+ "quando": "15/11/2026"
+}

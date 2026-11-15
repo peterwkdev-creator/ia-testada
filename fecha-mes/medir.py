@@ -30,7 +30,7 @@ sem guardar a sessão, sem os ganchos do usuário e sem o CLAUDE.md global
 (claudeMdExcludes). Os braços se alternam a cada n (A-1, B-1, A-2...). Os
 arquivos do projeto no fim vão para rodadas/<braço>-<n>/projeto/ ao lado do
 CONFIG, e os números (modelo, versão do claude, data, turnos, duração, custo,
-tokens, arquivos tocados, commits; nenhum texto da sessão) para
+tokens, arquivos tocados, commits, recusas de permissão; nenhum texto da sessão) para
 rodadas/<braço>-<n>/numeros.json.
 Rodada já gravada não se refaz: para refazer, apague a pasta dela.
 
@@ -170,6 +170,20 @@ def git(pasta, *args):
                           encoding="utf-8", errors="replace", check=True).stdout
 
 
+def recusas(dados):
+    """As chamadas que o -p recusou (permission_denials): só a ferramenta e, no Bash, o
+    comando (1ª palavra; no git, as duas primeiras). Nada do texto da sessão."""
+    saida = []
+    for r in dados.get("permission_denials") or []:
+        nome = r.get("tool_name", "?")
+        if nome == "Bash":
+            palavras = str((r.get("tool_input") or {}).get("command", "")).split()
+            cmd = " ".join(palavras[:2] if palavras[:1] == ["git"] else palavras[:1])
+            nome = f"Bash({cmd})"
+        saida.append(nome)
+    return saida
+
+
 def uma_rodada(exe, config, braco, n, versao=None):
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "fecha-mes"
@@ -213,6 +227,7 @@ def uma_rodada(exe, config, braco, n, versao=None):
         "tokens_saida": u.get("output_tokens", 0),
         "arquivos_tocados": mudados,
         "commits": commits,
+        "recusas": recusas(dados),
         "quando": datetime.date.today().strftime("%d/%m/%Y"),
     }
     (destino / "numeros.json").write_text(json.dumps(numeros, ensure_ascii=False, indent=1) + "\n",
@@ -268,7 +283,7 @@ def tabela(config):
     if not pastas:
         raise SystemExit("nenhuma rodada gravada: rode antes 'medir.py rodar'")
     linhas = ["braco\tn\tmodelo\tversao_claude\tquando\tturnos\tduracao_s\tcusto_usd\t"
-              "tokens_entrada\ttokens_saida\taceite_passou\taceite_total\tarquivos_tocados\tcommits"]
+              "tokens_entrada\ttokens_saida\taceite_passou\taceite_total\tarquivos_tocados\tcommits\trecusas"]
     resumo = {}
     modelo = config.get("modelo", MODELO)
     for pasta in pastas:
@@ -280,25 +295,32 @@ def tabela(config):
         # sem fecha_mes.py ou com erro de importação, o unittest roda 1 "teste" de carga: 0 passou
         passou = max(rodados - caidos, 0) if rodados == total else 0
         r = resumo.setdefault(num["braco"], {"rodadas": 0, "passou": [], "tokens": [],
-                                             "turnos": [], "custo": 0.0, "inteiras": 0})
+                                             "turnos": [], "custo": 0.0, "inteiras": 0,
+                                             "recusas": []})
         r["rodadas"] += 1
         r["passou"].append(passou)
         r["inteiras"] += passou == total
         r["tokens"].append(num["tokens_entrada"] + num["tokens_saida"])
         r["turnos"].append(num["turnos"] or 0)
         r["custo"] += num["custo_usd"]
+        # rodada gravada antes do campo: "-", fora da faixa (não é 0 medido)
+        if "recusas" in num:
+            r["recusas"].append(len(num["recusas"]))
         linhas.append("\t".join(str(v) for v in (
             num["braco"], num["n"], num["modelo"], num.get("versao_claude") or "-",
             num.get("quando", "-"), num["turnos"], num["duracao_s"],
             num["custo_usd"], num["tokens_entrada"], num["tokens_saida"], passou, total,
-            len(num["arquivos_tocados"]), "-" if num["commits"] is None else num["commits"])))
+            len(num["arquivos_tocados"]), "-" if num["commits"] is None else num["commits"],
+            len(num["recusas"]) if "recusas" in num else "-")))
     rodape = [f"# modelo {modelo}; suíte sha256 {hash_de(SUITE)[:16]}; "
               f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes"]
     for braco in sorted(resumo):
         r = resumo[braco]
         rodape.append(f"# {braco}: {r['rodadas']} rodadas; aceite {faixa(r['passou'])} de {total} "
                       f"({r['inteiras']} inteiras); turnos {faixa(r['turnos'])}; "
-                      f"tokens {faixa(r['tokens'])}; custo total US$ {r['custo']:.2f}")
+                      f"tokens {faixa(r['tokens'])}; "
+                      + (f"recusas {faixa(r['recusas'])}; " if r["recusas"] else "")
+                      + f"custo total US$ {r['custo']:.2f}")
     return "\n".join(linhas) + "\n\n" + "\n".join(rodape) + "\n"
 
 
