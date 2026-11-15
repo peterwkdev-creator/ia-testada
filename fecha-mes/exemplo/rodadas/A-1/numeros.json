@@ -1,13 +1,14 @@
 {
  "braco": "A",
  "n": 1,
- "modelo": "claude-fable-5-2",
- "turnos": 3,
+ "modelo": "claude-opus-5-5",
+ "versao_claude": "2.1.309 (Claude Code)",
+ "turnos": 6,
  "parou_no_teto": false,
- "duracao_s": 17.0,
- "custo_usd": 0.467,
- "tokens_entrada": 82897,
- "tokens_saida": 1110,
+ "duracao_s": 33.6,
+ "custo_usd": 0.3858,
+ "tokens_entrada": 181998,
+ "tokens_saida": 1762,
  "arquivos_tocados": [
   "fecha_mes.py"
  ],

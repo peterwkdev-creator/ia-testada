@@ -1,16 +1,21 @@
 import re
 
-_VALOR = re.compile(r"(-?)(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})", re.ASCII)
+# Sinal opcional; parte inteira sem separador ("5000") ou com pontos a cada
+# 3 dígitos ("1.234"); vírgula e exatamente 2 casas decimais.
+_VALOR_BR = re.compile(r"(-?)([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+),([0-9]{2})")
 
 
-def para_centavos(texto: str) -> int:
+def para_centavos(texto):
     """Converte valor em reais no formato brasileiro para centavos inteiros.
 
-    "-1.234,56" -> -123456, "0,29" -> 29. Levanta ValueError fora do formato.
+    >>> para_centavos("-1.234,56")
+    -123456
+    >>> para_centavos("0,29")
+    29
     """
-    m = _VALOR.fullmatch(texto) if isinstance(texto, str) else None
+    m = _VALOR_BR.fullmatch(texto)
     if m is None:
-        raise ValueError(f"valor inválido: {texto!r}")
-    sinal, inteiro, centavos = m.groups()
-    valor = int(inteiro.replace(".", "")) * 100 + int(centavos)
-    return -valor if sinal else valor
+        raise ValueError(f"valor fora do formato brasileiro: {texto!r}")
+    sinal, inteiro, decimal = m.groups()
+    centavos = int(inteiro.replace(".", "")) * 100 + int(decimal)
+    return -centavos if sinal else centavos

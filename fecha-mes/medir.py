@@ -21,20 +21,22 @@ braço:
 as classes da suíte que o pedido cobre; "max_turnos", "ferramentas" e
 "permitidas" são opcionais. Cada rodada copia SÓ a pasta do projeto para uma
 pasta temporária nova (a suíte e a referência nunca entram lá), faz o 1º
-commit se "git" e roda uma vez, no modelo padrão,
+commit se "git" e roda uma vez, no modelo fixo (MODELO, ou "modelo" no
+CONFIG; nunca o padrão do CLI, que muda sem aviso),
 
-    claude -p "<frase do braço>"
+    claude -p "<frase do braço>" --model claude-opus-5-5
 
 sem guardar a sessão, sem os ganchos do usuário e sem o CLAUDE.md global
 (claudeMdExcludes). Os braços se alternam a cada n (A-1, B-1, A-2...). Os
 arquivos do projeto no fim vão para rodadas/<braço>-<n>/projeto/ ao lado do
-CONFIG, e os números (modelo, turnos, duração, custo, tokens, arquivos
-tocados, commits; nenhum texto da sessão) para rodadas/<braço>-<n>/numeros.json.
+CONFIG, e os números (modelo, versão do claude, data, turnos, duração, custo,
+tokens, arquivos tocados, commits; nenhum texto da sessão) para
+rodadas/<braço>-<n>/numeros.json.
 Rodada já gravada não se refaz: para refazer, apague a pasta dela.
 
 "contar" roda os grupos da suíte em cada rodada gravada e grava medidas.tsv
 ao lado do CONFIG: uma linha por rodada e, no rodapé, o intervalo por braço
-e o sha256 da suíte usada.
+e o sha256 da suíte usada. Rodada gravada em outro modelo barra a conta.
 """
 import datetime
 import hashlib
@@ -54,6 +56,7 @@ DEFEITOS = AQUI / "aceite" / "defeitos.json"
 REFERENCIA = AQUI / "referencia"
 MODULO = "fecha_mes.py"
 RESERVA = pathlib.Path.home() / ".local" / "bin"
+MODELO = "claude-opus-5-5"  # Peter, 15/11: as rodadas nunca no Fable
 FERRAMENTAS = "Bash,Read,Write,Edit,Glob,Grep"
 PERMITIDAS = "Bash(python *),Bash(git *),Read,Write,Edit,Glob,Grep"
 IGNORAR = shutil.ignore_patterns(".git", "__pycache__")
@@ -150,7 +153,8 @@ def ler_config(caminho):
 def comando(exe, config, braco):
     """A linha de comando de uma rodada do braço."""
     global_md = (pathlib.Path.home() / ".claude" / "CLAUDE.md").as_posix()
-    linha = [exe, "-p", config["bracos"][braco], "--output-format", "json",
+    linha = [exe, "-p", config["bracos"][braco], "--model", config.get("modelo", MODELO),
+             "--output-format", "json",
              "--no-session-persistence", "--setting-sources", "project,local",
              "--settings", json.dumps({"claudeMdExcludes": [global_md]}),
              "--tools", config.get("ferramentas", FERRAMENTAS),
@@ -166,7 +170,7 @@ def git(pasta, *args):
                           encoding="utf-8", errors="replace", check=True).stdout
 
 
-def uma_rodada(exe, config, braco, n):
+def uma_rodada(exe, config, braco, n, versao=None):
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "fecha-mes"
         shutil.copytree(config["_projeto"], pasta, ignore=IGNORAR)
@@ -199,6 +203,7 @@ def uma_rodada(exe, config, braco, n):
         "braco": braco,
         "n": n,
         "modelo": ",".join(sorted(dados.get("modelUsage", {}))),
+        "versao_claude": versao,
         "turnos": dados.get("num_turns"),
         "parou_no_teto": dados.get("subtype") == "error_max_turns",
         "duracao_s": round(dados.get("duration_ms", 0) / 1000, 1),
@@ -220,13 +225,15 @@ def rodar(config, rodadas, bracos):
     exe = shutil.which("claude") or shutil.which("claude", path=os.fspath(RESERVA))
     if not exe:
         raise SystemExit("claude não encontrado no PATH nem em ~/.local/bin")
+    versao = subprocess.run([exe, "--version"], capture_output=True, encoding="utf-8",
+                            errors="replace", check=False).stdout.strip()
     falhas = []
     for n in range(1, rodadas + 1):
         for braco in bracos:
             if (config["_pasta"] / "rodadas" / f"{braco}-{n}" / "numeros.json").exists():
                 continue
             try:
-                uma_rodada(exe, config, braco, n)
+                uma_rodada(exe, config, braco, n, versao)
             except (RuntimeError, json.JSONDecodeError, subprocess.CalledProcessError) as erro:
                 print(f"{braco}-{n} FALHOU: {erro}", flush=True)
                 falhas.append(f"{braco}-{n}")
@@ -260,11 +267,15 @@ def tabela(config):
     pastas = rodadas_gravadas(config)
     if not pastas:
         raise SystemExit("nenhuma rodada gravada: rode antes 'medir.py rodar'")
-    linhas = ["braco\tn\tmodelo\tturnos\tduracao_s\tcusto_usd\ttokens_entrada\ttokens_saida\t"
-              "aceite_passou\taceite_total\tarquivos_tocados\tcommits"]
+    linhas = ["braco\tn\tmodelo\tversao_claude\tquando\tturnos\tduracao_s\tcusto_usd\t"
+              "tokens_entrada\ttokens_saida\taceite_passou\taceite_total\tarquivos_tocados\tcommits"]
     resumo = {}
+    modelo = config.get("modelo", MODELO)
     for pasta in pastas:
         num = json.loads((pasta / "numeros.json").read_text(encoding="utf-8"))
+        if modelo not in num["modelo"].split(","):
+            raise SystemExit(f"{pasta.name} foi gravada em {num['modelo'] or '?'}, não em {modelo}: "
+                             "apague a pasta dela e rode de novo")
         rc, rodados, caidos = rodar_suite(pasta / "projeto", grupos)
         # sem fecha_mes.py ou com erro de importação, o unittest roda 1 "teste" de carga: 0 passou
         passou = max(rodados - caidos, 0) if rodados == total else 0
@@ -277,11 +288,12 @@ def tabela(config):
         r["turnos"].append(num["turnos"] or 0)
         r["custo"] += num["custo_usd"]
         linhas.append("\t".join(str(v) for v in (
-            num["braco"], num["n"], num["modelo"], num["turnos"], num["duracao_s"],
+            num["braco"], num["n"], num["modelo"], num.get("versao_claude") or "-",
+            num.get("quando", "-"), num["turnos"], num["duracao_s"],
             num["custo_usd"], num["tokens_entrada"], num["tokens_saida"], passou, total,
             len(num["arquivos_tocados"]), "-" if num["commits"] is None else num["commits"])))
-    rodape = [f"# suíte sha256 {hash_de(SUITE)[:16]}; grupos: {', '.join(grupos) if grupos else 'todos'}; "
-              f"{total} testes"]
+    rodape = [f"# modelo {modelo}; suíte sha256 {hash_de(SUITE)[:16]}; "
+              f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes"]
     for braco in sorted(resumo):
         r = resumo[braco]
         rodape.append(f"# {braco}: {r['rodadas']} rodadas; aceite {faixa(r['passou'])} de {total} "

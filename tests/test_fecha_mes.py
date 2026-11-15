@@ -40,6 +40,8 @@ class Comando(unittest.TestCase):
     def test_linha_isolada(self):
         linha = medir.comando("claude", self.CONFIG, "B")
         self.assertEqual(linha[:3], ["claude", "-p", "faça X com testes"])
+        self.assertEqual(linha[linha.index("--model") + 1], medir.MODELO)
+        self.assertEqual(medir.MODELO, "claude-opus-5-5")
         self.assertIn("--no-session-persistence", linha)
         self.assertEqual(linha[linha.index("--setting-sources") + 1], "project,local")
         ajustes = json.loads(linha[linha.index("--settings") + 1])
@@ -61,14 +63,14 @@ class Comando(unittest.TestCase):
                 medir.main(argv)
 
 
-def _rodada(pasta, braco, n, projeto=None, tokens=(1000, 50), turnos=3):
+def _rodada(pasta, braco, n, projeto=None, tokens=(1000, 50), turnos=3, modelo=medir.MODELO):
     destino = pasta / "rodadas" / f"{braco}-{n}"
     if projeto:
         shutil.copytree(projeto, destino / "projeto", ignore=medir.IGNORAR)
     else:
         (destino / "projeto").mkdir(parents=True)
         (destino / "projeto" / "README.md").write_text("vazio\n", encoding="utf-8")
-    numeros = {"braco": braco, "n": n, "modelo": "falso", "turnos": turnos, "duracao_s": 1.0,
+    numeros = {"braco": braco, "n": n, "modelo": modelo, "turnos": turnos, "duracao_s": 1.0,
                "custo_usd": 0.01, "tokens_entrada": tokens[0], "tokens_saida": tokens[1],
                "arquivos_tocados": ["fecha_mes.py"], "commits": None, "quando": "15/11/2026"}
     (destino / "numeros.json").write_text(json.dumps(numeros), encoding="utf-8")
@@ -103,6 +105,21 @@ class Contar(unittest.TestCase):
         self.assertIn("(1 inteiras)", rodape)
         self.assertIn(f"# B: 1 rodadas; aceite {total}–{total}", rodape)
         self.assertIn("tokens 2100–2100", rodape)
+        self.assertIn(f"# modelo {medir.MODELO};", rodape)
+
+    def test_rodada_em_outro_modelo_barra(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            (pasta / "inicial").mkdir()
+            (pasta / "config.json").write_text(json.dumps(
+                {"projeto": "inicial", "bracos": {"A": "a"}, "grupos": ["TestCentavos"]}),
+                encoding="utf-8")
+            config = medir.ler_config(pasta / "config.json")
+            _rodada(pasta, "A", 1, modelo="claude-fable-5-2")
+            with self.assertRaises(SystemExit) as erro:
+                medir.contar(config)
+            self.assertIn("A-1", str(erro.exception))
+            self.assertFalse((pasta / "medidas.tsv").exists())
 
 
 if __name__ == "__main__":
