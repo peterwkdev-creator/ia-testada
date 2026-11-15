@@ -44,6 +44,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import statistics
 import subprocess
@@ -170,16 +171,42 @@ def git(pasta, *args):
                           encoding="utf-8", errors="replace", check=True).stdout
 
 
+SEPARADORES = {"&&", "||", ";", "|", "&"}
+
+
+def _cabecas(comando):
+    """A 1ª palavra (no git, as duas) de cada parte, separando como o shell, com as aspas
+    respeitadas e sem as atribuições VAR=...; aspas sem par: só a 1ª palavra do comando."""
+    if "<<" in comando:  # corpo do heredoc fica de fora
+        comando = comando.split("\n", 1)[0] if "\n" in comando.split("<<", 1)[1] else comando
+    comando = comando.replace("\n", " ; ")  # quebra de linha separa comandos
+    try:
+        lexer = shlex.shlex(comando, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        fichas = list(lexer)
+    except ValueError:
+        return (comando.split() or ["?"])[:1]
+    cabecas, parte = [], []
+    for ficha in fichas + [";"]:
+        if ficha in SEPARADORES or set(ficha) <= set("&|;"):
+            palavras = [p for p in parte if not re.match(r"^\w+=", p)] if parte else []
+            if palavras:
+                cabecas.append(" ".join(palavras[:2] if palavras[0] == "git" else palavras[:1]))
+            parte = []
+        else:
+            parte.append(ficha)
+    return cabecas or ["?"]
+
+
 def recusas(dados):
     """As chamadas que o -p recusou (permission_denials): só a ferramenta e, no Bash, o
-    comando (1ª palavra; no git, as duas primeiras). Nada do texto da sessão."""
+    comando (1ª palavra; no git, as duas primeiras) de cada parte do comando composto
+    (&&, ||, ;, |), para "cd x && rm y" sair "Bash(cd && rm)". Nada do texto da sessão."""
     saida = []
     for r in dados.get("permission_denials") or []:
         nome = r.get("tool_name", "?")
         if nome == "Bash":
-            palavras = str((r.get("tool_input") or {}).get("command", "")).split()
-            cmd = " ".join(palavras[:2] if palavras[:1] == ["git"] else palavras[:1])
-            nome = f"Bash({cmd})"
+            nome = f"Bash({' && '.join(_cabecas(str((r.get('tool_input') or {}).get('command', ''))))})"
         saida.append(nome)
     return saida
 

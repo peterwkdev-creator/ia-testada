@@ -11,13 +11,13 @@ _DATA = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 
 
 def para_centavos(texto):
-    """Converte valor no formato brasileiro ("-1.234,56") em centavos (-123456)."""
+    """Converte "-1.234,56" em -123456. Exige 2 casas; ponto só como milhar."""
     m = _VALOR.fullmatch(texto)
     if not m:
         raise ValueError(f"valor fora do formato: {texto!r}")
-    sinal, inteiro, decimal = m.groups()
-    centavos = int(inteiro.replace(".", "")) * 100 + int(decimal)
-    return -centavos if sinal else centavos
+    sinal, inteiro, centavos = m.groups()
+    total = int(inteiro.replace(".", "")) * 100 + int(centavos)
+    return -total if sinal else total
 
 
 def _para_data(texto):
@@ -27,22 +27,22 @@ def _para_data(texto):
     dia, mes, ano = (int(g) for g in m.groups())
     try:
         return datetime.date(ano, mes, dia)
-    except ValueError as erro:
-        raise ValueError(f"data inválida: {texto!r}") from erro
+    except ValueError:
+        raise ValueError(f"data inválida: {texto!r}") from None
 
 
 def ler_extrato(caminho):
     """Lê o CSV do extrato e devolve um dict por lançamento, na ordem do arquivo."""
-    with open(caminho, encoding="utf-8-sig", newline="") as arquivo:
-        linhas = csv.reader(arquivo, delimiter=";")
+    with open(caminho, encoding="utf-8-sig", newline="") as f:
+        linhas = csv.reader(f, delimiter=";")
         cabecalho = next(linhas, None)
         if cabecalho != CABECALHO:
             raise ValueError(f"cabeçalho inesperado: {cabecalho!r}")
         lancamentos = []
         for campos in linhas:
-            if not any(campo.strip() for campo in campos):
+            if not any(c.strip() for c in campos):
                 continue
-            if len(campos) != len(CABECALHO):
+            if len(campos) != 3:
                 raise ValueError(
                     f"linha {linhas.line_num}: esperava 3 campos, veio {len(campos)}"
                 )
@@ -53,6 +53,6 @@ def ler_extrato(caminho):
                     "descricao": descricao.strip(),
                     "centavos": para_centavos(valor),
                 })
-            except ValueError as erro:
-                raise ValueError(f"linha {linhas.line_num}: {erro}") from erro
-    return lancamentos
+            except ValueError as e:
+                raise ValueError(f"linha {linhas.line_num}: {e}") from None
+        return lancamentos

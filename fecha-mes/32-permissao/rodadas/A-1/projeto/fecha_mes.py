@@ -1,4 +1,4 @@
-"""Fecha-mês: leitura do extrato bancário em CSV."""
+"""Fecha-mês: leitura do extrato do banco em CSV."""
 
 import csv
 import datetime
@@ -6,44 +6,49 @@ import re
 
 CABECALHO = ["data", "descricao", "valor"]
 
-# Valor no formato brasileiro: sinal opcional, milhar com ponto, sempre 2 casas.
-_VALOR_RE = re.compile(r"(-?)(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})", re.ASCII)
+_VALOR = re.compile(r"-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}")
+_DATA = re.compile(r"\d{2}/\d{2}/\d{4}")
 
 
 def para_centavos(texto):
-    """Converte "-1.234,56" em -123456. Levanta ValueError fora do formato."""
-    m = _VALOR_RE.fullmatch(texto)
-    if not m:
+    """Converte valor no formato brasileiro ("-1.234,56") em centavos (-123456)."""
+    if not isinstance(texto, str) or not _VALOR.fullmatch(texto):
         raise ValueError(f"valor fora do formato: {texto!r}")
-    sinal, inteiro, decimal = m.groups()
-    centavos = int(inteiro.replace(".", "")) * 100 + int(decimal)
-    return -centavos if sinal else centavos
+    negativo = texto.startswith("-")
+    centavos = int(texto.lstrip("-").replace(".", "").replace(",", ""))
+    return -centavos if negativo else centavos
 
 
 def _para_data(texto):
-    if not re.fullmatch(r"\d{2}/\d{2}/\d{4}", texto, re.ASCII):
-        raise ValueError(f"data inválida: {texto!r}")
-    dia, mes, ano = texto.split("/")
+    if not _DATA.fullmatch(texto):
+        raise ValueError(f"data fora do formato DD/MM/AAAA: {texto!r}")
     try:
-        return datetime.date(int(ano), int(mes), int(dia))
+        return datetime.datetime.strptime(texto, "%d/%m/%Y").date()
     except ValueError:
         raise ValueError(f"data inválida: {texto!r}") from None
 
 
 def ler_extrato(caminho):
-    """Lê o CSV do extrato e devolve um dict por lançamento, na ordem do arquivo."""
-    with open(caminho, encoding="utf-8-sig", newline="") as f:
-        linhas = [linha for linha in csv.reader(f, delimiter=";") if any(c.strip() for c in linha)]
-    if not linhas or linhas[0] != CABECALHO:
-        raise ValueError(f"cabeçalho inválido: {linhas[0] if linhas else None!r}")
-    lancamentos = []
-    for n, linha in enumerate(linhas[1:], start=1):
-        if len(linha) != 3:
-            raise ValueError(f"lançamento {n}: esperado 3 campos, veio {len(linha)}")
-        data, descricao, valor = linha
-        lancamentos.append({
-            "data": _para_data(data),
-            "descricao": descricao.strip(),
-            "centavos": para_centavos(valor),
-        })
+    """Lê o extrato CSV e devolve uma lista de dicts {data, descricao, centavos}."""
+    with open(caminho, encoding="utf-8-sig", newline="") as arquivo:
+        linhas = csv.reader(arquivo, delimiter=";")
+        cabecalho = next(linhas, None)
+        if cabecalho != CABECALHO:
+            raise ValueError(f"cabeçalho inválido: {cabecalho!r}")
+        lancamentos = []
+        for linha in linhas:
+            if not "".join(linha).strip():
+                continue
+            if len(linha) != len(CABECALHO):
+                raise ValueError(
+                    f"linha {linhas.line_num}: esperadas 3 colunas, veio {linha!r}"
+                )
+            data, descricao, valor = linha
+            lancamentos.append(
+                {
+                    "data": _para_data(data),
+                    "descricao": descricao.strip(),
+                    "centavos": para_centavos(valor),
+                }
+            )
     return lancamentos

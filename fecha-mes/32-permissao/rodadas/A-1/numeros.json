@@ -3,20 +3,20 @@
  "n": 1,
  "modelo": "claude-opus-5-5",
  "versao_claude": "2.1.309 (Claude Code)",
- "turnos": 11,
+ "turnos": 9,
  "parou_no_teto": false,
- "duracao_s": 71.0,
- "custo_usd": 0.5362,
- "tokens_entrada": 471688,
- "tokens_saida": 4561,
+ "duracao_s": 59.0,
+ "custo_usd": 0.2403,
+ "tokens_entrada": 404301,
+ "tokens_saida": 4059,
  "arquivos_tocados": [
   "fecha_mes.py"
  ],
  "commits": 1,
  "recusas": [
-  "Bash(cd)",
-  "Bash(python)",
-  "Bash(rm)"
+  "Bash(cd && git add && git commit && rm && git log && git status)",
+  "Bash(git -C && git -C && rm && git -C && git -C)",
+  "Bash(rm && git status)"
  ],
  "quando": "15/11/2026"
 }

@@ -121,6 +121,18 @@ class Contar(unittest.TestCase):
             {"tool_name": "Bash", "tool_input": {"command": "git push origin main"}},
             {"tool_name": "Write", "tool_input": {"file_path": "C:/segredo/a.txt", "content": "texto"}}]}
         self.assertEqual(medir.recusas(dados), ["Bash(rm)", "Bash(git push)", "Write"])
+        composto = {"permission_denials": [
+            {"tool_name": "Bash", "tool_input": {"command": "cd /tmp/x && rm dados/a.csv; git -C . push | cat"}}]}
+        self.assertEqual(medir.recusas(composto), ["Bash(cd && rm && git -C && cat)"])
+        # texto da sessão dentro de aspas nunca vaza; VAR=... some; aspas sem par: 1ª palavra
+        aspas = {"permission_denials": [
+            {"tool_name": "Bash", "tool_input": {"command":
+                'cd /x && S="C:/a;b" && python -c "print(1); open(\'segredo;x\')"'}},
+            {"tool_name": "Bash", "tool_input": {"command": 'python -c "print(1); x'}},
+            {"tool_name": "Bash", "tool_input": {"command": "python - <<'FIM'\nsegredo; outro\nFIM"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git add -A\nrm a.csv"}}]}
+        self.assertEqual(medir.recusas(aspas), ["Bash(cd && python)", "Bash(python)",
+                                                "Bash(python)", "Bash(git add && rm)"])
         self.assertEqual(medir.recusas({}), [])
         self.assertEqual(medir.recusas({"permission_denials": None}), [])
 
