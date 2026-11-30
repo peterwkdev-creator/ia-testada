@@ -426,7 +426,7 @@ def _forma(palavras):
     no git, as opções antes do subcomando e o subcomando), as opções e os redirecionamentos
     (2>&1 inteiro; o arquivo de "> x" sai)."""
     forma, i = [re.split(r"[\\/]", palavras[0])[-1] or "?"], 1
-    if palavras[0] == "git":
+    if forma[0] in ("git", "git.exe"):
         while i < len(palavras) and palavras[i].startswith("-"):
             if OPCAO.fullmatch(palavras[i].split("=", 1)[0]):
                 forma.append(palavras[i].split("=", 1)[0])

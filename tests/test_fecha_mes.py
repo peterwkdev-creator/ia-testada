@@ -344,6 +344,9 @@ class Contar(unittest.TestCase):
             "/home/segredo/rodar.sh -v": "Bash(rodar.sh -v)",
             '"C:\\Users\\Peter\\segredo\\py.exe" a.py': "Bash(py.exe)",
             "./segredo/": "Bash(?)",
+            # git por caminho (parecer da EST do 4780414): o subcomando fica
+            "/usr/bin/git -C /tmp/segredo init": "Bash(git -C init)",
+            '"C:\\segredo\\git.exe" --git-dir segredo status': "Bash(git.exe --git-dir status)",
         }
         dados = {"permission_denials": [{"tool_name": "Bash", "tool_input": {"command": c}}
                                         for c in comandos]
