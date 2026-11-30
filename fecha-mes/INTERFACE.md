@@ -84,3 +84,13 @@ python fecha_mes.py EXTRATO --mes MM/AAAA [--regras REGRAS.json]
 
 O relatório em HTML (post 19, com escape) e a detecção de duplicados (post
 23) entram aqui quando o post chegar, com os testes deles na suíte.
+
+## Fora do contrato: o que o harness mede
+
+O harness (`medir.py`) não cobra nada daqui além da suíte. As colunas do
+`medidas.tsv` (desde 29/11/2026, no fim: `via_write`, `ponto_git` e
+`ponto_copia`; `commits` também sem `"git"`) estão no `README.md`, "Colunas
+do `medidas.tsv`". Em 29/11/2026 o `TestCLI` passou a rodar o `fecha_mes.py`
+com `python -I` (um módulo da pasta do projeto não encobre a biblioteca
+padrão): o sha256 da suíte mudou de `3ada90c20b857bb0` para
+`e0afbaa6cffc9b8e`, com o mesmo resultado nas 10 rodadas do 32.

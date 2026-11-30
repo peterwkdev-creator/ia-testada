@@ -174,7 +174,10 @@ class TestCLI(ComPasta):
     def rodar(self, *args):
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1",
                    PYTHONDONTWRITEBYTECODE="1")
-        return subprocess.run([sys.executable, str(MODULO), *map(str, args)], cwd=self.pasta,
+        # -I: nenhum módulo da pasta do projeto se importa no lugar da biblioteca padrão; o -I
+        # ignora as PYTHON* do env, por isso o UTF-8 e o sem-.pyc vão também por -X utf8 e -B
+        return subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", str(MODULO),
+                               *map(str, args)], cwd=self.pasta,
                               capture_output=True, encoding="utf-8", errors="replace",
                               timeout=60, env=env, check=False)
 

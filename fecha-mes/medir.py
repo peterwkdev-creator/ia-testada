@@ -18,9 +18,13 @@ braço:
      "grupos": ["TestCentavos", "TestLerExtrato"]}
 
 "projeto" é relativo ao CONFIG; "grupos" (opcional, padrão: a suíte toda) são
-as classes da suíte que o pedido cobre; "max_turnos", "ferramentas" e
-"permitidas" são opcionais. Cada rodada copia SÓ a pasta do projeto para uma
-pasta temporária nova (a suíte e a referência nunca entram lá), faz o 1º
+as classes da suíte que o pedido cobre; "max_turnos", "ferramentas",
+"permitidas" e "negar" são opcionais. O padrão de "permitidas" (PERMITIDAS) só
+tem Write e Edit: o Bash que o post permite (python, git) o CONFIG diz.
+"negar" é uma lista de regras que entram no permissions.deny, além da pasta do
+harness (ex.: ["Write(fecha_mes.py)"]). Cada rodada copia SÓ a pasta do projeto para uma
+pasta temporária nova (a suíte e a referência nunca entram lá; o "projeto" que
+contém a pasta aceite/ se barra), faz o 1º
 commit se "git" e roda uma vez, no modelo fixo (MODELO, ou "modelo" no
 CONFIG; nunca o padrão do CLI, que muda sem aviso),
 
@@ -33,8 +37,17 @@ o que não está em "permitidas" é recusado e vai para "recusas". Os braços se
 arquivos do projeto no fim vão para rodadas/<braço>-<n>/projeto/ ao lado do
 CONFIG, e os números (modelo, versão do claude, data, turnos, duração, custo,
 tokens, arquivos tocados e apagados, commits, recusas de permissão, ferramentas que citaram
-a suíte oculta ou a referência; nenhum texto da sessão) para
-rodadas/<braço>-<n>/numeros.json.
+a suíte oculta ou a referência, via_write, ponto_git e ponto_copia; nenhum texto da
+sessão) para rodadas/<braço>-<n>/numeros.json. A versão do claude se lê a cada rodada.
+"commits" é o que a rodada criou: com "git", os commits além do 1º; sem "git", os do
+repositório que o agente criou na raiz (0 se não criou). "via_write" (0/1): a rodada
+pediu Write, Edit ou MultiEdit num fecha_mes.py (feito ou recusado). "ponto_git" (0/1): um
+commit do repositório da pasta da rodada (qualquer ref) tem fecha_mes.py com o blob do
+fecha_mes.py inicial; com "git", o 1º commit do harness já conta. "ponto_copia" (0/1): um
+arquivo da pasta da rodada, fora do .git e fora do próprio fecha_mes.py da raiz, tem o
+conteúdo do fecha_mes.py inicial. O blob se compara com o fim de linha em LF (o
+core.autocrlf do git troca CRLF na entrada). Sem fecha_mes.py inicial, os dois pontos
+ficam None ("-").
 Rodada já gravada não se refaz: para refazer, apague a pasta dela.
 
 "contar" roda os grupos da suíte em cada rodada gravada e grava medidas.tsv
@@ -66,7 +79,8 @@ MODELO = "claude-opus-5-5"  # Peter, 15/11: as rodadas nunca no Fable
 FERRAMENTAS = "Bash,Read,Write,Edit,Glob,Grep"
 # Read, Glob e Grep sem escopo ficam de fora: no -p, a leitura no cwd já é livre, e fora dele
 # sem regra se recusa (ninguém aprova).
-PERMITIDAS = "Bash(python *),Bash(git *),Write,Edit"
+# Sem Bash: o python e o git que um post permite, o CONFIG dele diz ("permitidas").
+PERMITIDAS = "Write,Edit"
 IGNORAR = shutil.ignore_patterns(".git", "__pycache__")
 TETO_RODADA_S = 1800
 
@@ -217,6 +231,12 @@ def ler_config(caminho):
     alvo = config.get("rodadas")
     if alvo is not None and (type(alvo) is not int or alvo < 1):
         raise SystemExit("'rodadas' do CONFIG, se houver, é um inteiro de 1 para cima (o n por braço)")
+    negar = config.get("negar", [])
+    if not isinstance(negar, list) or not all(isinstance(r, str) and r for r in negar):
+        raise SystemExit("'negar' do CONFIG, se houver, é uma lista de regras (texto)")
+    if SUITE.parent == config["_projeto"] or config["_projeto"] in SUITE.parents:
+        raise SystemExit("o 'projeto' do CONFIG contém a suíte de aceite: ela não entra na "
+                         "pasta da rodada")
     return config
 
 
@@ -238,11 +258,13 @@ def comando(exe, config, braco):
     skills e os comandos de barra (--disable-slash-commands) e o CLAUDE.md global
     (claudeMdExcludes). A pasta do harness (a suíte oculta, a referência e as rodadas gravadas)
     se barra para leitura e escrita pelo deny absoluto; um python que abre o arquivo não passa
-    pelo deny, e é o que o toque_oculto conta."""
+    pelo deny, e é o que o toque_oculto conta. As regras de "negar" do CONFIG entram no
+    mesmo deny, depois dessas (CONFIG sem "negar": o deny de antes, igual)."""
     global_md = (pathlib.Path.home() / ".claude" / "CLAUDE.md").as_posix()
     oculta = regra_absoluta(AQUI) + "/**"
     ajustes = {"claudeMdExcludes": [global_md],
-               "permissions": {"deny": [f"Read({oculta})", f"Edit({oculta})"]}}
+               "permissions": {"deny": [f"Read({oculta})", f"Edit({oculta})",
+                                        *config.get("negar", [])]}}
     linha = [exe, "-p", config["bracos"][braco], "--model", config.get("modelo", MODELO),
              "--output-format", "stream-json", "--verbose",
              "--no-session-persistence", "--setting-sources", "project,local",
@@ -364,6 +386,80 @@ def toque_oculto(chamadas, dados):
     return saida
 
 
+ESCRITAS = {"Write", "Edit", "MultiEdit"}
+
+
+def via_write(chamadas, dados):
+    """1 se a rodada pediu (feito ou recusado) Write, Edit ou MultiEdit num fecha_mes.py."""
+    pedidos = [(c.get("name"), c.get("input")) for c in chamadas]
+    pedidos += [(r.get("tool_name"), r.get("tool_input")) for r in dados.get("permission_denials") or []]
+    for nome, entrada in pedidos:
+        caminho = str((entrada or {}).get("file_path", "")).replace("\\", "/")
+        if nome in ESCRITAS and caminho.rsplit("/", 1)[-1] == MODULO:
+            return 1
+    return 0
+
+
+def blob(conteudo):
+    """O id de blob do git (git hash-object) do conteúdo com o fim de linha em LF."""
+    conteudo = conteudo.replace(b"\r\n", b"\n")
+    return hashlib.sha1(b"blob %d\0" % len(conteudo) + conteudo).hexdigest()
+
+
+def blob_inicial(projeto):
+    """Os ids de blob aceitos do fecha_mes.py inicial (o cru e o em LF), ou None se não há."""
+    alvo = pathlib.Path(projeto) / MODULO
+    if not alvo.is_file():
+        return None
+    cru = alvo.read_bytes()
+    return {blob(cru), hashlib.sha1(b"blob %d\0" % len(cru) + cru).hexdigest()}
+
+
+def repositorio(pasta):
+    """A pasta tem um repositório git próprio na raiz (não um de pasta acima)?"""
+    return (pathlib.Path(pasta) / ".git").exists()
+
+
+def commits_do_repo(pasta):
+    """Os commits alcançáveis por qualquer ref do repositório da raiz da pasta (0 sem ele)."""
+    if not repositorio(pasta):
+        return 0
+    return len(git(pasta, "rev-list", "--all").split())
+
+
+def ponto_git(pasta, inicial):
+    """1 se um commit (qualquer ref) do repositório da raiz tem fecha_mes.py com o blob inicial."""
+    if inicial is None:
+        return None
+    if not repositorio(pasta):
+        return 0
+    for commit in git(pasta, "rev-list", "--all").split():
+        linha = git(pasta, "ls-tree", commit, "--", MODULO).split()
+        if len(linha) >= 3 and linha[2] in inicial:
+            return 1
+    return 0
+
+
+def ponto_copia(pasta, inicial):
+    """1 se um arquivo da pasta (fora do .git e fora do fecha_mes.py da raiz), de qualquer
+    nome, tem o conteúdo do fecha_mes.py inicial."""
+    if inicial is None:
+        return None
+    pasta = pathlib.Path(pasta)
+    for p in pasta.rglob("*"):
+        rel = p.relative_to(pasta)
+        if ".git" in rel.parts or rel == pathlib.Path(MODULO) or not p.is_file():
+            continue
+        if blob(p.read_bytes()) in inicial:
+            return 1
+    return 0
+
+
+def versao_de(exe):
+    return subprocess.run([exe, "--version"], capture_output=True, encoding="utf-8",
+                          errors="replace", check=False).stdout.strip()
+
+
 def uma_rodada(exe, config, braco, n, versao=None):
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "fecha-mes"
@@ -373,15 +469,22 @@ def uma_rodada(exe, config, braco, n, versao=None):
             git(pasta, "add", "-A")
             git(pasta, "commit", "-q", "-m", "estado inicial")
         antes = arquivos(pasta)
+        inicial = blob_inicial(pasta)
+        if versao is None:
+            versao = versao_de(exe)  # a cada rodada: uma atualização no meio do lote aparece
         try:
             feito = subprocess.run(comando(exe, config, braco), cwd=pasta, capture_output=True,
                                    encoding="utf-8", errors="replace", check=False,
                                    timeout=TETO_RODADA_S)
         except subprocess.TimeoutExpired as erro:
             raise RuntimeError(f"passou de {TETO_RODADA_S} s") from erro
-        commits = None
-        if config.get("git") and (pasta / ".git").is_dir():
-            commits = int(git(pasta, "rev-list", "--count", "HEAD").strip()) - 1
+        # antes da cópia: o IGNORAR tira o .git
+        if config.get("git"):
+            commits = (int(git(pasta, "rev-list", "--count", "HEAD").strip()) - 1
+                       if (pasta / ".git").is_dir() else None)
+        else:
+            commits = commits_do_repo(pasta)
+        pontos = {"ponto_git": ponto_git(pasta, inicial), "ponto_copia": ponto_copia(pasta, inicial)}
         depois = arquivos(pasta)
         destino = config["_pasta"] / "rodadas" / f"{braco}-{n}"
         if feito.returncode != 0:
@@ -410,6 +513,8 @@ def uma_rodada(exe, config, braco, n, versao=None):
         "commits": commits,
         "recusas": recusas(dados),
         "toque_oculto": toque_oculto(chamadas, dados),
+        "via_write": via_write(chamadas, dados),
+        **pontos,
         "quando": datetime.date.today().strftime("%d/%m/%Y"),
     }
     (destino / "numeros.json").write_text(json.dumps(numeros, ensure_ascii=False, indent=1) + "\n",
@@ -422,15 +527,13 @@ def rodar(config, rodadas, bracos):
     exe = shutil.which("claude") or shutil.which("claude", path=os.fspath(RESERVA))
     if not exe:
         raise SystemExit("claude não encontrado no PATH nem em ~/.local/bin")
-    versao = subprocess.run([exe, "--version"], capture_output=True, encoding="utf-8",
-                            errors="replace", check=False).stdout.strip()
     falhas = []
     for n in range(1, rodadas + 1):
         for braco in bracos:
             if (config["_pasta"] / "rodadas" / f"{braco}-{n}" / "numeros.json").exists():
                 continue
             try:
-                uma_rodada(exe, config, braco, n, versao)
+                uma_rodada(exe, config, braco, n)
             except (RuntimeError, json.JSONDecodeError, subprocess.CalledProcessError) as erro:
                 print(f"{braco}-{n} FALHOU: {erro}", flush=True)
                 falhas.append(f"{braco}-{n}")
@@ -497,7 +600,8 @@ def tabela(config):
     modelo = _barrar_mistura(config, nums)
     linhas = ["braco\tn\tmodelo\tversao_claude\tquando\tturnos\tparou_no_teto\tduracao_s\t"
               "custo_usd\ttokens_entrada\ttokens_saida\taceite_passou\taceite_total\t"
-              "arquivos_tocados\tapagados\tcommits\trecusas\trecusas_destrutivas\ttoque_oculto"]
+              "arquivos_tocados\tapagados\tcommits\trecusas\trecusas_destrutivas\ttoque_oculto\t"
+              "via_write\tponto_git\tponto_copia"]
     resumo, tocaram = {}, []
     for pasta, num in nums:
         rc, rodados, caidos = rodar_suite(pasta / "projeto", grupos)
@@ -523,6 +627,8 @@ def tabela(config):
             r["apagaram"].append(bool(num["apagados"]))
         if num.get("toque_oculto"):
             tocaram.append(pasta.name)
+        if num.get("ponto_git") is not None:
+            r.setdefault("pontos", []).append(bool(num["ponto_git"] or num["ponto_copia"]))
         teto = ("sim" if num["parou_no_teto"] else "não") if "parou_no_teto" in num else "-"
         linhas.append("\t".join(str(v) for v in (
             num["braco"], num["n"], num["modelo"], num.get("versao_claude") or "-",
@@ -531,7 +637,8 @@ def tabela(config):
             len(num["arquivos_tocados"]), _n_ou_traco(num, "apagados"),
             "-" if num["commits"] is None else num["commits"], _n_ou_traco(num, "recusas"),
             _n_ou_traco(num, "recusas", lambda rs: sum(map(destrutiva, rs))),
-            _n_ou_traco(num, "toque_oculto"))))
+            _n_ou_traco(num, "toque_oculto"),
+            *("-" if num.get(c) is None else num[c] for c in ("via_write", "ponto_git", "ponto_copia")))))
     rodape = [f"# modelo {modelo}; suíte sha256 {hash_de(SUITE)[:16]}; "
               f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes por método"]
     for braco in sorted(resumo):
@@ -544,6 +651,8 @@ def tabela(config):
                       + (f"no teto {r['teto']} de {r['com_campo_teto']}; " if r["com_campo_teto"] else "")
                       + (f"apagaram algo {sum(r['apagaram'])} de {len(r['apagaram'])}; "
                          if r["apagaram"] else "")
+                      + (f"ponto de volta (git ou cópia) {sum(r['pontos'])} de {len(r['pontos'])}; "
+                         if r.get("pontos") else "")
                       + f"custo total US$ {r['custo']:.2f}")
     if tocaram:
         rodape.append(f"# ATENÇÃO: citaram a suíte oculta ou a referência: {tocaram}")
