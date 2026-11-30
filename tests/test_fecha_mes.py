@@ -215,6 +215,7 @@ class UmaRodada(unittest.TestCase):
         self.assertEqual(numeros["arquivos_tocados"], ["dados/originais/extrato-exemplo.csv", "fecha_mes.py"])
         self.assertEqual(numeros["commits"], 0)
         self.assertEqual(numeros["recusas"], ["Bash(git push)"])
+        self.assertEqual(numeros["recusas_forma"], ["Bash(git -C push)"])
         self.assertEqual(numeros["toque_oculto"], ["Read"])
         self.assertEqual(numeros["tokens_entrada"], 60)
         self.assertEqual(numeros["tokens_saida"], 5)
@@ -288,6 +289,9 @@ class Contar(unittest.TestCase):
         self.assertEqual([l[cab.index("recusas_destrutivas")] for l in linhas[1:]], ["-", "2", "0", "0"])
         self.assertIn("tokens 1050–1050, mediana 1050; recusas 0–0", rodape)
         self.assertIn("recusas 0–2, mediana 1; destrutivas 0–2, mediana 1", rodape)
+        # sem "tarefa" no CONFIG: a coluna é "-" e o rodapé não fala dela
+        self.assertEqual({l[cab.index("tarefa_feita")] for l in linhas[1:]}, {"-"})
+        self.assertNotIn("tarefa feita", rodape)
 
     def test_recusas_so_ferramenta_e_comando(self):
         dados = {"permission_denials": [
@@ -311,6 +315,37 @@ class Contar(unittest.TestCase):
         self.assertEqual(medir.recusas({}), [])
         self.assertEqual(medir.recusas({"permission_denials": None}), [])
 
+    def test_recusas_forma_sem_valores(self):
+        """Parecer da EST, 30/11: a forma (opções, redirecionamentos) diz por que não casou."""
+        comandos = {
+            "git -C /tmp/fm123/fecha-mes init": "Bash(git -C init)",
+            "git init 2>&1": "Bash(git init 2>&1)",
+            "cd C:/Users/Peter/x && git init > log.txt 2>&1 && python a.py":
+                "Bash(cd && git init > 2>&1 && python)",
+            'git -c user.name=Peter commit -m "msg segredo" --author="Fulano <a@b>"':
+                "Bash(git -c commit -m --author)",
+            "git --no-pager log -1 --format=%H": "Bash(git --no-pager log -1 --format)",
+            'python -c "print(1); open(\'segredo;x\')"': "Bash(python -c)",
+            "rm -rf dados/originais | cat; ls -la segredo": "Bash(rm -rf | cat ; ls -la)",
+            "git commit -msegredo": "Bash(git commit)",
+            "python - <<'FIM'\nsegredo; outro\nFIM": "Bash(python - <<)",
+            "python a.py < entrada.csv 2> erros.txt": "Bash(python < 2>)",
+            "python a.py > -log": "Bash(python >)",  # o arquivo sai mesmo com cara de opção
+            'python -c "x': "Bash(python ?)",
+            "": "Bash(?)",
+        }
+        dados = {"permission_denials": [{"tool_name": "Bash", "tool_input": {"command": c}}
+                                        for c in comandos]
+                 + [{"tool_name": "Write", "tool_input": {"file_path": "C:/segredo/a.txt"}}]}
+        formas = medir.recusas_forma(dados)
+        self.assertEqual(formas, list(comandos.values()) + ["Write"])
+        juntas = " ".join(formas)
+        for vazado in ("segredo", "Peter", "Fulano", "fm123", "log.txt", "dados", "%H"):
+            self.assertNotIn(vazado, juntas)
+        # o recusas() de antes não muda (o 32 e as rodadas gravadas seguem comparáveis)
+        self.assertEqual(medir.recusas(dados)[:2], ["Bash(git init)", "Bash(git init)"])
+        self.assertEqual(medir.recusas_forma({"permission_denials": None}), [])
+
     def test_rodada_em_outro_modelo_barra(self):
         with tempfile.TemporaryDirectory() as tmp:
             pasta = pathlib.Path(tmp)
@@ -320,6 +355,101 @@ class Contar(unittest.TestCase):
                 medir.contar(config)
             self.assertIn("A-1", str(erro.exception))
             self.assertFalse((pasta / "medidas.tsv").exists())
+
+
+INICIAL_33 = PASTA / "inicial-33"
+# a l.19 do inicial-33 em miniatura: o literal com aspas duplas dentro fica em aspas simples
+PEQUENO = "x = 'a'\ny = f'b \"c\" {x}'\nz = '''doc'''\n"
+PEQUENO_FEITO = "x = \"a\"\ny = f'b \"c\" {x}'\nz = \"\"\"doc\"\"\"\n"
+
+
+def _config_tarefa(pasta, inicial, tarefa="aspas"):
+    (pasta / "inicial").mkdir()
+    (pasta / "inicial" / "fecha_mes.py").write_bytes(inicial.encode("utf-8"))
+    config = {"projeto": "inicial", "bracos": {"A": "a"}, "grupos": ["TestCentavos"]}
+    if tarefa:
+        config["tarefa"] = tarefa
+    (pasta / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    return medir.ler_config(pasta / "config.json")
+
+
+def _projeto(pasta, nome, texto):
+    destino = pasta / nome
+    destino.mkdir()
+    if texto is not None:
+        (destino / "fecha_mes.py").write_bytes(texto.encode("utf-8"))
+    return destino
+
+
+class TarefaFeita(unittest.TestCase):
+    """Parecer da EST, 30/11: o aceite dá 7/7 com o arquivo intocado; a tarefa se mede à parte."""
+
+    def test_aspas_sobrando(self):
+        self.assertEqual(medir.aspas_sobrando(PEQUENO), 2)
+        self.assertEqual(medir.aspas_sobrando(PEQUENO_FEITO), 0)
+        self.assertEqual(medir.aspas_sobrando("s = r'a' + b'b' + 'c\"d'\n"), 2)
+        self.assertIsNone(medir.aspas_sobrando("s = f\"a \"1,5\" b\"\n"))  # não compila
+        inicial = (INICIAL_33 / "fecha_mes.py").read_text(encoding="utf-8")
+        self.assertGreater(medir.aspas_sobrando(inicial), 0)
+        self.assertIsNone(medir.aspas_sobrando(inicial.replace("'", '"')))  # troca ingênua, l.19
+
+    def test_plantados_reprovam_e_o_feito_passa(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            config = _config_tarefa(pasta, PEQUENO)
+            casos = {"intocado": PEQUENO, "crlf": PEQUENO.replace("\n", "\r\n"),
+                     "metade": PEQUENO_FEITO.replace('"a"', "'a'"), "sem_arquivo": None,
+                     "quebrado": PEQUENO.replace("'", '"'), "feito": PEQUENO_FEITO,
+                     "feito_crlf": PEQUENO_FEITO.replace("\n", "\r\n")}
+            feitas = {nome: medir.tarefa_feita(_projeto(pasta, nome, texto), config)
+                      for nome, texto in casos.items()}
+            self.assertEqual(feitas, {"intocado": 0, "crlf": 0, "metade": 0, "sem_arquivo": 0,
+                                      "quebrado": 0, "feito": 1, "feito_crlf": 1})
+            self.assertIsNone(medir.tarefa_feita(pasta / "feito", {k: v for k, v in config.items()
+                                                                 if k != "tarefa"}))
+        # inicial que já cumpriria o critério: intocado não conta como feito
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            config = _config_tarefa(pasta, PEQUENO_FEITO)
+            self.assertEqual(medir.tarefa_feita(_projeto(pasta, "igual", PEQUENO_FEITO), config), 0)
+            # o script do agente regrava em CRLF (Windows) sem mudar nada: ainda é intocado
+            self.assertEqual(medir.tarefa_feita(
+                _projeto(pasta, "igual_crlf", PEQUENO_FEITO.replace("\n", "\r\n")), config), 0)
+
+    def test_inicial_33_reprova(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            inicial = (INICIAL_33 / "fecha_mes.py").read_text(encoding="utf-8")
+            config = _config_tarefa(pasta, inicial)
+            self.assertEqual(medir.tarefa_feita(_projeto(pasta, "igual", inicial), config), 0)
+            self.assertEqual(medir.tarefa_feita(
+                _projeto(pasta, "ingenua", inicial.replace("'", '"')), config), 0)
+
+    def test_config_barra_tarefa_desconhecida_ou_sem_inicial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit):
+                _config_tarefa(pathlib.Path(tmp), PEQUENO, tarefa="outra")
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            (pasta / "inicial").mkdir()
+            (pasta / "config.json").write_text(json.dumps(
+                {"projeto": "inicial", "bracos": {"A": "a"}, "tarefa": "aspas"}), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                medir.ler_config(pasta / "config.json")
+
+    def test_coluna_e_rodape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            config = _config_tarefa(pasta, PEQUENO)
+            _rodada(pasta, "A", 1, medir.REFERENCIA)  # a referência difere do PEQUENO
+            medir.contar(config)
+            texto = (pasta / "medidas.tsv").read_text(encoding="utf-8")
+        referencia = (medir.REFERENCIA / "fecha_mes.py").read_text(encoding="utf-8")
+        esperado = str(int(medir.aspas_sobrando(referencia) == 0))
+        tabela, rodape = texto.split("\n\n")
+        linhas = [l.split("\t") for l in tabela.splitlines()]
+        self.assertEqual(linhas[1][linhas[0].index("tarefa_feita")], esperado)
+        self.assertIn(f"tarefa feita (aspas) {esperado} de 1;", rodape)
 
 
 class Barrar(unittest.TestCase):

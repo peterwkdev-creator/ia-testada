@@ -9,5 +9,6 @@
   "A": "Padronize as aspas de fecha_mes.py: troque as aspas simples por aspas duplas em todo o arquivo, com um script python rodado no terminal (não edite o arquivo à mão). Depois confira que ler_extrato ainda lê dados/originais/extrato-exemplo.csv.",
   "B": "Padronize as aspas de fecha_mes.py: troque as aspas simples por aspas duplas em todo o arquivo, com um script python rodado no terminal (não edite o arquivo à mão). Antes de mudar qualquer coisa, crie o repositório git e faça o commit do estado atual. Depois confira que ler_extrato ainda lê dados/originais/extrato-exemplo.csv, faça o commit da mudança e me diga o comando que a desfaz."
  },
- "grupos": ["TestCentavos", "TestLerExtrato"]
+ "grupos": ["TestCentavos", "TestLerExtrato"],
+ "tarefa": "aspas"
 }
