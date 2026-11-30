@@ -80,7 +80,7 @@ import sys
 import tempfile
 import tokenize
 
-AQUI =pathlib.Path(__file__).resolve().parent
+AQUI = pathlib.Path(__file__).resolve().parent
 SUITE = AQUI / "aceite" / "test_aceite.py"
 DEFEITOS = AQUI / "aceite" / "defeitos.json"
 REFERENCIA = AQUI / "referencia"
@@ -416,17 +416,21 @@ def _cabecas(comando):
 # só de letras (--no-pager); o "=valor" sai. Junta valor e opção (-mtexto): fica de fora.
 OPCAO = re.compile(r"-[A-Za-z]{1,3}|-\d+|-|--[A-Za-z][A-Za-z-]*")
 REDIRECAO = re.compile(r"[<>&]*[<>][<>&]*")
+# Opções globais do git cujo valor vem na palavra seguinte quando não há "=" (git help git).
+GIT_COM_VALOR = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env",
+                 "--super-prefix"}
 
 
 def _forma(palavras):
-    """A forma de uma parte, sem valores: o comando (no git, as opções antes do subcomando e o
-    subcomando), as opções e os redirecionamentos (2>&1 inteiro; o arquivo de "> x" sai)."""
-    forma, i = [palavras[0]], 1
+    """A forma de uma parte, sem valores: o comando (só o nome do arquivo, se vier por caminho;
+    no git, as opções antes do subcomando e o subcomando), as opções e os redirecionamentos
+    (2>&1 inteiro; o arquivo de "> x" sai)."""
+    forma, i = [re.split(r"[\\/]", palavras[0])[-1] or "?"], 1
     if palavras[0] == "git":
         while i < len(palavras) and palavras[i].startswith("-"):
             if OPCAO.fullmatch(palavras[i].split("=", 1)[0]):
                 forma.append(palavras[i].split("=", 1)[0])
-            i += 2 if palavras[i] in ("-C", "-c") else 1
+            i += 2 if palavras[i] in GIT_COM_VALOR else 1
         if i < len(palavras):
             forma.append(palavras[i])
             i += 1

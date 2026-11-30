@@ -333,6 +333,17 @@ class Contar(unittest.TestCase):
             "python a.py > -log": "Bash(python >)",  # o arquivo sai mesmo com cara de opção
             'python -c "x': "Bash(python ?)",
             "": "Bash(?)",
+            # parecer da EST do 533c42e: opção global do git com o valor na palavra seguinte
+            "git --git-dir /tmp/segredo init": "Bash(git --git-dir init)",
+            "git --work-tree /tmp/segredo --git-dir=/tmp/segredo/.git status":
+                "Bash(git --work-tree --git-dir status)",
+            "git --namespace segredo --super-prefix segredo/ log": "Bash(git --namespace "
+                                                                   "--super-prefix log)",
+            "git --config-env user.name=SEGREDO commit -m x": "Bash(git --config-env commit -m)",
+            # comando chamado por caminho: só o nome do arquivo
+            "/home/segredo/rodar.sh -v": "Bash(rodar.sh -v)",
+            '"C:\\Users\\Peter\\segredo\\py.exe" a.py': "Bash(py.exe)",
+            "./segredo/": "Bash(?)",
         }
         dados = {"permission_denials": [{"tool_name": "Bash", "tool_input": {"command": c}}
                                         for c in comandos]
