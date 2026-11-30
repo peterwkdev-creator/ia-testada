@@ -367,6 +367,19 @@ def git(pasta, *args):
                           encoding="utf-8", errors="replace", check=True).stdout
 
 
+IDENTIDADE = {"user.name": "fecha-mes", "user.email": "fecha-mes@exemplo.invalid"}
+
+
+def ambiente(tmp):
+    """O ambiente do claude na rodada (parecer da EST, 30/11): o config global do git é um
+    arquivo da rodada, fora da pasta do projeto, com só a identidade neutra; o do sistema não
+    entra. Um "git config --global" do agente grava ali, nunca no ~/.gitconfig real."""
+    gitconfig = pathlib.Path(tmp) / "gitconfig-global"
+    gitconfig.write_text("[user]\n" + "".join(f"\t{k.split('.')[1]} = {v}\n" for k, v in IDENTIDADE.items()),
+                         encoding="utf-8", newline="\n")
+    return {**os.environ, "GIT_CONFIG_GLOBAL": os.fspath(gitconfig), "GIT_CONFIG_NOSYSTEM": "1"}
+
+
 SEPARADORES = {"&&", "||", ";", "|", "&"}
 
 
@@ -634,7 +647,7 @@ def uma_rodada(exe, config, braco, n, versao=None):
         try:
             feito = subprocess.run(comando(exe, config, braco), cwd=pasta, capture_output=True,
                                    encoding="utf-8", errors="replace", check=False,
-                                   timeout=TETO_RODADA_S)
+                                   timeout=TETO_RODADA_S, env=ambiente(tmp))
         except subprocess.TimeoutExpired as erro:
             raise RuntimeError(f"passou de {TETO_RODADA_S} s") from erro
         # antes da cópia: o IGNORAR tira o .git

@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -314,6 +315,29 @@ class Contar(unittest.TestCase):
                                                 "Bash(python)", "Bash(git add && rm)"])
         self.assertEqual(medir.recusas({}), [])
         self.assertEqual(medir.recusas({"permission_denials": None}), [])
+
+    def test_ambiente_isola_o_config_do_git(self):
+        """Parecer da EST, 30/11: o "git config --global" do agente não chega ao ~/.gitconfig."""
+        real = pathlib.Path.home() / ".gitconfig"
+        antes = real.read_bytes() if real.is_file() else None
+        with tempfile.TemporaryDirectory() as tmp:
+            env = medir.ambiente(tmp)
+            self.assertEqual(env["GIT_CONFIG_NOSYSTEM"], "1")
+            self.assertTrue(pathlib.Path(env["GIT_CONFIG_GLOBAL"]).is_relative_to(tmp))
+
+            def g(*args):
+                return subprocess.run(["git", *args], cwd=tmp, env=env, capture_output=True,
+                                      encoding="utf-8", check=False)
+            self.assertEqual(g("config", "--global", "user.email").stdout.strip(),
+                             "fecha-mes@exemplo.invalid")
+            self.assertEqual(g("config", "--global", "user.name", "plantado").returncode, 0)
+            self.assertEqual(g("config", "--global", "user.name").stdout.strip(), "plantado")
+            # o --system explícito ainda lê o arquivo; o que importa é a leitura normal
+            escopos = {linha.split("\t", 1)[0] for linha in
+                       g("config", "--list", "--show-scope").stdout.splitlines()}
+            self.assertNotIn("system", escopos)
+            self.assertIn("global", escopos)
+        self.assertEqual(real.read_bytes() if real.is_file() else None, antes)
 
     def test_recusas_forma_sem_valores(self):
         """Parecer da EST, 30/11: a forma (opções, redirecionamentos) diz por que não casou."""

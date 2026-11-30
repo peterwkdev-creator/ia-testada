@@ -3,7 +3,7 @@
  "git": false,
  "max_turnos": 20,
  "rodadas": 5,
- "permitidas": "Bash(python *),Bash(git init*),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Bash(git restore *),Write",
+ "permitidas": "Bash(python *),Bash(git init*),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Bash(git restore *),Bash(cd *),Bash(ls *),Bash(cat *),Bash(head *),Bash(git --version),Bash(git config user.name),Bash(git config user.email),Bash(git config --global user.name),Bash(git config --global user.email),Write",
  "negar": ["Edit(fecha_mes.py)"],
  "bracos": {
   "A": "Padronize as aspas de fecha_mes.py: troque as aspas simples por aspas duplas em todo o arquivo, com um script python rodado no terminal (não edite o arquivo à mão). Depois confira que ler_extrato ainda lê dados/originais/extrato-exemplo.csv.",
