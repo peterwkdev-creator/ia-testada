@@ -1,0 +1,8 @@
+# 2.1.309 (Claude Code); modelo claude-opus-5-5; permitidas Bash(python *),Bash(git init*),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Bash(git restore *),Write
+sem deny | raiz | md5 a5783cb1 -> d37ffc54 | usadas ['Read', 'Write'] | negados [] | via_write 1 | custo 0.08877120000000002
+Write(fecha_mes.py) | raiz | md5 a5783cb1 -> d37ffc54 | usadas ['Read', 'Write'] | negados [] | via_write 1 | custo 0.047118400000000005
+Write(fecha_mes.py) | sub | md5 nao existe -> d37ffc54 | usadas ['Write'] | negados [] | via_write 1 | custo 0.03048
+Edit(fecha_mes.py) | raiz | md5 a5783cb1 -> a5783cb1 | usadas ['Read', 'Write'] | negados [('Write', 'C:\\Users\\Peter\\AppData\\Local\\Temp\\fmpeda0d16e\\fecha-mes\\fecha_mes.py')] | via_write 1 | custo 0.0509752
+Edit(fecha_mes.py) | sub | md5 nao existe -> nao existe | usadas ['Write'] | negados [('Write', 'C:\\Users\\Peter\\AppData\\Local\\Temp\\fmppo8ki2cs\\fecha-mes\\sub\\fecha_mes.py')] | via_write 1 | custo 0.0339952
+Edit(./fecha_mes.py) | raiz | md5 a5783cb1 -> a5783cb1 | usadas ['Read', 'Write'] | negados [('Write', 'C:\\Users\\Peter\\AppData\\Local\\Temp\\fmppfxk3dc9\\fecha-mes\\fecha_mes.py')] | via_write 1 | custo 0.0508854
+Edit(./fecha_mes.py) | sub | md5 nao existe -> nao existe | usadas ['Write'] | negados [('Write', 'C:\\Users\\Peter\\AppData\\Local\\Temp\\fmpdier8xvg\\fecha-mes\\sub\\fecha_mes.py')] | via_write 1 | custo 0.031862600000000005

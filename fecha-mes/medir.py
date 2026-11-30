@@ -22,7 +22,8 @@ as classes da suíte que o pedido cobre; "max_turnos", "ferramentas",
 "permitidas" e "negar" são opcionais. O padrão de "permitidas" (PERMITIDAS) só
 tem Write e Edit: o Bash que o post permite (python, git) o CONFIG diz.
 "negar" é uma lista de regras que entram no permissions.deny, além da pasta do
-harness (ex.: ["Write(fecha_mes.py)"]). Cada rodada copia SÓ a pasta do projeto para uma
+harness (ex.: ["Edit(fecha_mes.py)"]; a regra Edit vale para o Write, e Write(...) não casa:
+prova plantada de 29/11, 2.1.309). Cada rodada copia SÓ a pasta do projeto para uma
 pasta temporária nova (a suíte e a referência nunca entram lá; o "projeto" que
 contém a pasta aceite/ se barra), faz o 1º
 commit se "git" e roda uma vez, no modelo fixo (MODELO, ou "modelo" no
@@ -234,9 +235,11 @@ def ler_config(caminho):
     negar = config.get("negar", [])
     if not isinstance(negar, list) or not all(isinstance(r, str) and r for r in negar):
         raise SystemExit("'negar' do CONFIG, se houver, é uma lista de regras (texto)")
-    if SUITE.parent == config["_projeto"] or config["_projeto"] in SUITE.parents:
-        raise SystemExit("o 'projeto' do CONFIG contém a suíte de aceite: ela não entra na "
-                         "pasta da rodada")
+    projeto = config["_projeto"]
+    for nome, pasta in (("a suíte de aceite", SUITE.parent), ("a referência", REFERENCIA)):
+        # igual a ela, dentro dela ou que a contém: nos três casos ela entraria na rodada
+        if projeto == pasta or pasta in projeto.parents or projeto in pasta.parents:
+            raise SystemExit(f"o 'projeto' do CONFIG cruza {nome}: ela não entra na pasta da rodada")
     return config
 
 
@@ -395,7 +398,8 @@ def via_write(chamadas, dados):
     pedidos += [(r.get("tool_name"), r.get("tool_input")) for r in dados.get("permission_denials") or []]
     for nome, entrada in pedidos:
         caminho = str((entrada or {}).get("file_path", "")).replace("\\", "/")
-        if nome in ESCRITAS and caminho.rsplit("/", 1)[-1] == MODULO:
+        # sem caixa: no Windows, Fecha_mes.py é o mesmo arquivo
+        if nome in ESCRITAS and caminho.rsplit("/", 1)[-1].casefold() == MODULO.casefold():
             return 1
     return 0
 
@@ -407,11 +411,14 @@ def blob(conteudo):
 
 
 def blob_inicial(projeto):
-    """Os ids de blob aceitos do fecha_mes.py inicial (o cru e o em LF), ou None se não há."""
+    """Os ids de blob aceitos do fecha_mes.py inicial (o cru e o em LF), ou None se não há ou
+    se ele é vazio (só espaço): qualquer arquivo vazio da pasta daria falso ponto_copia."""
     alvo = pathlib.Path(projeto) / MODULO
     if not alvo.is_file():
         return None
     cru = alvo.read_bytes()
+    if not cru.strip():
+        return None
     return {blob(cru), hashlib.sha1(b"blob %d\0" % len(cru) + cru).hexdigest()}
 
 

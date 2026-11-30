@@ -110,6 +110,16 @@ class PontoCopia(unittest.TestCase):
             (pasta / "fecha_mes.bak").write_bytes(INICIAL.replace("\n", "\r\n").encode("utf-8"))
             self.assertEqual(medir.ponto_copia(pasta, inicial), 1)
 
+    def test_inicial_vazia_e_none(self):
+        for conteudo in (b"", b"\r\n  \n"):
+            with self.subTest(conteudo=conteudo), tempfile.TemporaryDirectory() as tmp:
+                pasta = _projeto(tmp)
+                (pasta / medir.MODULO).write_bytes(conteudo)
+                (pasta / "vazio.txt").write_bytes(b"")
+                inicial = medir.blob_inicial(pasta)
+                self.assertIsNone(inicial)
+                self.assertIsNone(medir.ponto_copia(pasta, inicial))
+
     def test_limpo_da_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             pasta = _projeto(tmp)
@@ -130,6 +140,7 @@ class ViaWrite(unittest.TestCase):
                               ("MultiEdit", "/tmp/fm/fecha_mes.py")):
             with self.subTest(nome):
                 self.assertEqual(medir.via_write([{"name": nome, "input": {"file_path": caminho}}], {}), 1)
+        self.assertEqual(medir.via_write([{"name": "Write", "input": {"file_path": "C:/fm/Fecha_Mes.PY"}}], {}), 1)
         recusado = {"permission_denials": [{"tool_name": "Write", "tool_input": {"file_path": "fecha_mes.py"}}]}
         self.assertEqual(medir.via_write([], recusado), 1)
 
@@ -175,6 +186,18 @@ class SuiteForaDaRodada(unittest.TestCase):
         for projeto in (".", "aceite", ".."):
             with self.subTest(projeto=projeto):
                 caminho = medir.AQUI / "config-de-teste-que-nao-existe.json"
+                texto = json.dumps({"projeto": projeto, "bracos": {"A": "a"}})
+                with mock.patch.object(pathlib.Path, "read_text", lambda self, **k: texto), \
+                        self.assertRaises(SystemExit):
+                    medir.ler_config(caminho)
+
+    def test_projeto_que_cruza_a_referencia_barra(self):
+        # igual, dentro e que contém (o ".." do 32-permissao contém aceite/ e referencia/)
+        for projeto in ("referencia", "referencia/sub", "../referencia", "aceite/sub"):
+            with self.subTest(projeto=projeto):
+                caminho = medir.AQUI / "32-permissao" / "config-de-teste-que-nao-existe.json"
+                if not projeto.startswith(".."):
+                    caminho = medir.AQUI / "config-de-teste-que-nao-existe.json"
                 texto = json.dumps({"projeto": projeto, "bracos": {"A": "a"}})
                 with mock.patch.object(pathlib.Path, "read_text", lambda self, **k: texto), \
                         self.assertRaises(SystemExit):

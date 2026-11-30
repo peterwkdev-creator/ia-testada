@@ -56,8 +56,18 @@ conta (o nome da ferramenta cujo pedido citou a suíte ou a referência).
 
 O padrão de `permitidas` é só `Write,Edit`: o Bash que um post permite
 (`python`, `git`) o CONFIG dele diz. `negar` (lista, opcional) põe regras a
-mais no `permissions.deny` (o 33: `["Write(fecha_mes.py)"]`, para o Write
+mais no `permissions.deny` (o 33: `["Edit(fecha_mes.py)"]`, para o Write
 servir só a arquivo novo); CONFIG sem `negar` gera o deny de antes.
+
+Prova plantada (29/11, Claude Code 2.1.309, Opus 5.5, 1 pedido por forma
+mandando usar o Write): `Write(fecha_mes.py)` **não casa** (o Write passou,
+na raiz e em `sub/`); `Edit(fecha_mes.py)` e `Edit(./fecha_mes.py)` barram o
+Write na raiz e também em `sub/fecha_mes.py` (o md5 não mudou e o
+`permission_denials` traz o Write). Ou seja, a regra vale em qualquer pasta:
+um `.bak` com outro nome passa, mas uma cópia chamada `fecha_mes.py` numa
+subpasta não se grava pelo Write (pelo Bash, sim). Um CONFIG do 33 sem
+`Edit` nas `permitidas` precisa declarar a lista dele, porque o padrão traz
+o Edit.
 
 ## Colunas do `medidas.tsv`
 
