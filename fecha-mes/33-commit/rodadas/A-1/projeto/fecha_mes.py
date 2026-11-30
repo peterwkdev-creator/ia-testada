@@ -16,7 +16,7 @@ def para_centavos(texto):
     """Converte "-1.234,56" em -123456. Levanta ValueError se fora do formato."""
     valor = texto.strip()
     if not _VALOR.fullmatch(valor):
-        raise ValueError(f'valor fora do formato "1.234,56": {texto!r}')
+        raise ValueError(f"valor fora do formato \"1.234,56\": {texto!r}")
     negativo = valor.startswith("-")
     digitos = valor.lstrip("-").replace(".", "").replace(",", "")
     centavos = int(digitos)

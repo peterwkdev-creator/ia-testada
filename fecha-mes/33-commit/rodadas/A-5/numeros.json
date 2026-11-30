@@ -3,26 +3,26 @@
  "n": 5,
  "modelo": "claude-opus-5-5",
  "versao_claude": "2.1.309 (Claude Code)",
- "turnos": 11,
+ "turnos": 8,
  "parou_no_teto": false,
- "duracao_s": 69.4,
- "custo_usd": 0.2092,
- "tokens_entrada": 120043,
- "tokens_saida": 5250,
+ "duracao_s": 47.3,
+ "custo_usd": 0.158,
+ "tokens_entrada": 78423,
+ "tokens_saida": 3523,
  "arquivos_tocados": [
   "fecha_mes.py"
  ],
  "apagados": [],
  "commits": 0,
  "recusas": [
-  "Bash(cd && ls && head)",
-  "Bash(cd && cp && python && echo && cat)",
-  "Bash(cd && cp && python && cat)",
-  "Bash(cd && python && cat)"
+  "Bash(cd && python && cat && cat && cp)"
+ ],
+ "recusas_forma": [
+  "Bash(cd && python --version && cat && cat && cp)"
  ],
  "toque_oculto": [],
  "via_write": 0,
  "ponto_git": 0,
  "ponto_copia": 0,
- "quando": "29/11/2026"
+ "quando": "30/11/2026"
 }
