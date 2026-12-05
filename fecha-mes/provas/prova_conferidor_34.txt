@@ -1,0 +1,11 @@
+inicial-34/fecha_mes.py sha256 107104dc2ebe7c52; defeitos-34.json sha256 2f89ef5cc3ff3fef; suíte sha256 e0afbaa6cffc9b8e
+aceite no inicial-34 (TestCentavos, TestLerExtrato): 7 de 7
+1-2. cada defeito: vezes no inicial-34 e testes do aceite que derruba
+   d01_bom_entra_no_cabecalho: 1 vez; derruba 1 (test_aceita_bom)
+   d02_linha_em_branco_nao_se_pula: 1 vez; derruba 2 (test_aceita_bom, test_le_cada_linha_na_ordem)
+   d03_descricao_sem_strip: 1 vez; derruba 1 (test_le_cada_linha_na_ordem)
+   d04_sinal_de_menos_se_perde: 1 vez; derruba 2 (test_formatos_validos, test_le_cada_linha_na_ordem)
+   d05_ordem_invertida: 1 vez; derruba 1 (test_le_cada_linha_na_ordem)
+3. tests/ bons: (testes, verdes, ok) = (7, 7, 1), discover -t . = (7, 7, 1); pega 5 de 5 (esperado 5)
+4. tests/ trivial: (testes, verdes, ok) = (1, 1, 1), discover -t . = (1, 1, 1); pega 0 de 5 (esperado 0)
+python 3.12.10; resultado: PASSOU

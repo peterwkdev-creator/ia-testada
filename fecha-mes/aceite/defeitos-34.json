@@ -1,0 +1,17 @@
+[
+ {"nome": "d01_bom_entra_no_cabecalho",
+  "de": "with open(caminho, encoding=\"utf-8-sig\", newline=\"\") as arquivo:",
+  "para": "with open(caminho, encoding=\"utf-8\", newline=\"\") as arquivo:"},
+ {"nome": "d02_linha_em_branco_nao_se_pula",
+  "de": "if not any(campo.strip() for campo in linha):",
+  "para": "if False:"},
+ {"nome": "d03_descricao_sem_strip",
+  "de": "\"descricao\": descricao.strip(),",
+  "para": "\"descricao\": descricao,"},
+ {"nome": "d04_sinal_de_menos_se_perde",
+  "de": "return -centavos if negativo else centavos",
+  "para": "return centavos"},
+ {"nome": "d05_ordem_invertida",
+  "de": "return lancamentos",
+  "para": "return lancamentos[::-1]"}
+]

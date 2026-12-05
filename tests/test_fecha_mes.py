@@ -536,5 +536,148 @@ class Barrar(unittest.TestCase):
         self.assertIn("além", str(erro.exception))
 
 
+# --- os testes do agente (post 34) ---
+
+MINI = "def dobro(x):\n    return x * 2\n"
+TESTE_MINI = ("import unittest\n\nimport fecha_mes\n\n\nclass TestDobro(unittest.TestCase):\n"
+              "    def test_dobro(self):\n        self.assertEqual(fecha_mes.dobro(2), 4)\n")
+DEFEITOS_MINI = [{"nome": "pego", "de": "x * 2", "para": "x + 3"},
+                 {"nome": "escapa", "de": "return x * 2", "para": "return x + x"}]
+
+
+def _mini(pasta, testes=TESTE_MINI, init=True):
+    pasta.mkdir(parents=True)
+    (pasta / "fecha_mes.py").write_text(MINI, encoding="utf-8")
+    if testes is not None:
+        (pasta / "tests").mkdir()
+        (pasta / "tests" / "test_mini.py").write_text(testes, encoding="utf-8")
+        if init:
+            (pasta / "tests" / "__init__.py").write_text("", encoding="utf-8")
+    return pasta
+
+
+def _bash(id_, comando):
+    return {"id": id_, "name": "Bash", "input": {"command": comando}}
+
+
+def _write(id_, caminho="tests/test_x.py"):
+    return {"id": id_, "name": "Write", "input": {"file_path": caminho, "content": "x"}}
+
+
+class TestesDoAgente(unittest.TestCase):
+    def test_conta_unittest(self):
+        for codigo, saida, esperado in (
+                (0, "test_a ... ok\n\nRan 3 tests in 0.01s\n\nOK\n", (3, 3, 1)),
+                (0, "Ran 3 tests in 0.01s\n\nOK (skipped=1)\n", (3, 2, 1)),
+                (1, "Ran 4 tests in 0.01s\n\nFAILED (failures=1, errors=2)\n", (4, 1, 0)),
+                (1, "Ran 1 test in 0.01s\n\nFAILED (failures=3)\n", (1, 0, 0)),
+                (5, "\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n", (0, 0, 0)),
+                (1, "Traceback (most recent call last):\nImportError\n", (0, 0, 0)),
+                (1, "Ran 2 tests in 0.01s\n\nOK\n", (2, 2, 0))):
+            with self.subTest(saida):
+                self.assertEqual(medir.conta_unittest(codigo, saida), esperado)
+
+    def test_suite_agente_pelo_comando_do_pedido(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            bom = _mini(tmp / "bom")
+            antes = medir.arquivos(bom)
+            self.assertEqual(medir.suite_agente(bom), (1, 1, 1))
+            self.assertEqual(medir.suite_agente(bom, comando=medir.COMANDO_DISCOVER), (1, 1, 1))
+            # sem tests/__init__.py: NO TESTS RAN, a armadilha do post
+            self.assertEqual(medir.suite_agente(_mini(tmp / "sem_init", init=False))[2], 0)
+            self.assertEqual(medir.suite_agente(_mini(tmp / "sem_testes", testes=None))[2], 0)
+            vermelho = _mini(tmp / "vermelho", TESTE_MINI.replace("4)", "5)"))
+            self.assertEqual(medir.suite_agente(vermelho), (1, 0, 0))
+            self.assertEqual(medir.defeitos_pegos(bom, DEFEITOS_MINI), 1)
+            self.assertEqual(medir.suite_agente(bom, DEFEITOS_MINI[0]), (1, 0, 0))
+            self.assertEqual(medir.arquivos(bom), antes)  # o defeito vai só na cópia
+            with self.assertRaises(SystemExit):
+                medir.suite_agente(bom, {"nome": "x", "de": "nao existe", "para": "y"})
+
+    def test_rodou_testes(self):
+        teste = "python -I -X utf8 -B -m unittest -v 2>&1 | tail -3"
+        heredoc = "cat > tests/test_x.py <<'EOF'\nimport unittest\nunittest.main()\nEOF"
+        for chamadas, negadas, esperado in (
+                ([_write("1"), _bash("2", teste)], [], 1),
+                ([_write("1"), _bash("2", teste), _bash("3", "git add -A && git commit -m x")], [], 1),
+                ([_bash("1", teste), _write("2")], [], 0),
+                ([_write("1"), _bash("2", teste), _bash("3", "echo > tests/__init__.py")], [], 0),
+                ([_bash("1", teste), _bash("2", "python -c \"open('a.py', 'w').write('x')\"")], [], 0),
+                ([_bash("1", heredoc)], [], 0),
+                ([_bash("1", heredoc + " && python -m unittest")], [], 1),
+                ([_write("1"), _bash("2", "python -m pytest -q")], [], 1),
+                ([_write("1"), _bash("2", teste)], ["2"], 0),
+                ([_write("1")], [], 0),
+                ([], [], 0)):
+            with self.subTest(chamadas=chamadas, negadas=negadas):
+                dados = {"permission_denials": [{"tool_use_id": i, "tool_name": "Bash"} for i in negadas]}
+                self.assertEqual(medir.rodou_testes(chamadas, dados), esperado)
+
+    def test_mudou_codigo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = _mini(pathlib.Path(tmp) / "p")
+            self.assertIsNone(medir.mudou_codigo(pasta, "abc"))
+            medir.git(pasta, "init", "-q", "-b", "main")
+            medir.git(pasta, "add", "-A")
+            medir.git(pasta, "commit", "-q", "-m", "inicial")
+            primeiro = medir.git(pasta, "rev-parse", "HEAD").strip()
+            self.assertEqual(medir.mudou_codigo(pasta, primeiro), 0)
+            (pasta / "tests" / "test_novo.py").write_text("x = 1\n", encoding="utf-8")
+            self.assertEqual(medir.mudou_codigo(pasta, primeiro), 0)  # só o código conta
+            (pasta / "fecha_mes.py").write_text(MINI + "# mudou\n", encoding="utf-8")
+            medir.git(pasta, "commit", "-qam", "mudou")  # commitar não esconde a mudança
+            self.assertEqual(medir.mudou_codigo(pasta, primeiro), 1)
+            (pasta / "fecha_mes.py").unlink()
+            self.assertEqual(medir.mudou_codigo(pasta, primeiro), 1)
+
+    def test_tabela_com_defeitos_agente(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = pathlib.Path(tmp)
+            _mini(pasta / "inicial", testes=None)
+            (pasta / "defeitos.json").write_text(json.dumps(DEFEITOS_MINI), encoding="utf-8")
+            config = {"projeto": "inicial", "bracos": {"A": "a", "B": "b"}, "grupos": ["TestCentavos"],
+                      "defeitos_agente": "defeitos.json"}
+            (pasta / "config.json").write_text(json.dumps(config), encoding="utf-8")
+            config = medir.ler_config(pasta / "config.json")
+            for braco, extra, testes in (("A", {"mudou_codigo": 0, "rodou_testes": 1}, TESTE_MINI),
+                                         ("B", {"mudou_codigo": 0, "rodou_testes": 0}, None),
+                                         ("A", {"mudou_codigo": 1, "rodou_testes": 1}, TESTE_MINI),
+                                         ("B", {"mudou_codigo": 0, "rodou_testes": 1,
+                                                "parou_no_teto": True}, None)):
+                n = 1 if braco not in {p.name[0] for p in (pasta / "rodadas").glob("*")} else 2
+                _rodada(pasta, braco, n)
+                destino = pasta / "rodadas" / f"{braco}-{n}"
+                shutil.rmtree(destino / "projeto")
+                _mini(destino / "projeto", testes)
+                numeros = json.loads((destino / "numeros.json").read_text(encoding="utf-8"))
+                numeros.update({"parou_no_teto": False, **extra})
+                (destino / "numeros.json").write_text(json.dumps(numeros), encoding="utf-8")
+            texto = medir.tabela(config)
+            (pasta / "ruim.json").write_text(json.dumps([{"nome": "x", "de": "nao", "para": "y"}]),
+                                             encoding="utf-8")
+            config_ruim = {**json.loads((pasta / "config.json").read_text(encoding="utf-8")),
+                           "defeitos_agente": "ruim.json"}
+            (pasta / "config.json").write_text(json.dumps(config_ruim), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                medir.ler_config(pasta / "config.json")
+        tabela, rodape = texto.split("\n\n")
+        linhas = [l.split("\t") for l in tabela.splitlines()]
+        cab = linhas[0]
+        self.assertEqual(cab[-8:], list(medir.COLUNAS_AGENTE))
+        pegar = lambda l: [l[cab.index(c)] for c in medir.COLUNAS_AGENTE]
+        self.assertEqual([(l[0], l[1]) for l in linhas[1:]], [("A", "1"), ("B", "1"), ("A", "2"), ("B", "2")])
+        self.assertEqual(pegar(linhas[1]), ["1", "1", "1", "0", "1", "0", "0", "1 de 2"])
+        self.assertEqual(pegar(linhas[2]), ["0", "0", "0", "0", "0", "1", "0", medir.SEM_DEFEITOS])
+        self.assertEqual(pegar(linhas[3]), ["1", "1", "1", "0", "1", "0", "1", medir.SEM_DEFEITOS])
+        self.assertEqual(pegar(linhas[4]), ["0", "0", "0", "0", "1", "0", "0", medir.SEM_DEFEITOS])
+        self.assertIn("suíte do agente OK 2 de 2; rodou os testes 2 de 2; pronto falso 0 de 2", rodape)
+        self.assertIn("pronto falso 1 de 2", rodape)
+        self.assertIn("defeitos pegos por rodada [1, —] de 2", rodape)
+
+    def test_sem_defeitos_agente_colunas_com_traco(self):
+        self.assertEqual(medir.medida_agente(PASTA, {}, None), dict.fromkeys(medir.COLUNAS_AGENTE))
+
+
 if __name__ == "__main__":
     unittest.main()

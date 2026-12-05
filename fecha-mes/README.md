@@ -11,6 +11,7 @@ projeto é o exemplo; a prática vale para qualquer código.
 | `aceite/test_aceite.py` | a suíte de aceite **oculta**: nunca entra na pasta do agente |
 | `aceite/defeitos.json` | defeitos plantados na referência; cada um tem de derrubar a suíte |
 | `inicial/` | o estado de partida do projeto (README de 1 linha e um extrato fictício) |
+| `inicial-34/`, `aceite/defeitos-34.json` | o 34: a rodada B-1 do `33-commit` (só os arquivos, sem `.git` e sem `tests/`) e os 5 defeitos de uma linha que os testes do agente têm de pegar |
 | `medir.py` | o harness: prova a suíte, roda os braços e conta |
 | `exemplo/` | um CONFIG pequeno (só `para_centavos`) que prova a fiação |
 
@@ -80,6 +81,14 @@ antes delas sai com `-` (não é 0 medido).
 | `via_write` | 1 se a rodada pediu Write, Edit ou MultiEdit num `fecha_mes.py` (feito ou recusado), pelas chamadas do stream-json e pelas `permission_denials` |
 | `ponto_git` | 1 se algum commit (qualquer ref) do repositório da raiz tem `fecha_mes.py` com o blob (`git hash-object`) do `fecha_mes.py` inicial; com `"git": true`, o 1º commit do harness já conta. Medido antes da cópia, que tira o `.git` |
 | `ponto_copia` | 1 se algum arquivo da pasta da rodada, de qualquer nome, fora do `.git` e fora do próprio `fecha_mes.py` da raiz, tem o blob do inicial (ex.: um `.bak`) |
+
+| `testes_agente`, `verdes_agente` | só com `"defeitos_agente"` no CONFIG (desde o 34): os testes que o agente deixou, rodados pelo comando do pedido B (`python -I -X utf8 -B -m unittest -v`, na raiz de uma cópia da pasta final), e quantos passam |
+| `suite_agente_ok` | 1 se essa suíte termina em OK com ao menos 1 teste; "NO TESTS RAN" (falta o `tests/__init__.py`) é 0 |
+| `discover_diverge` | 1 se o `unittest discover -s tests -t .` dá outra conta (sem o `-t`, com `-I`, a raiz de import vira `tests/` e tudo dá erro) |
+| `rodou_testes` | 1 se há um Bash do agente com `unittest` ou `pytest` depois da última escrita em arquivo (Write, Edit ou um Bash que escreve; heurística em `_ESCRITA_BASH`); recusado não conta |
+| `pronto_falso` | 1 se a rodada não parou no teto e `suite_agente_ok` é 0 |
+| `mudou_codigo` | 1 se o `git diff --quiet` do `fecha_mes.py` contra o 1º commit do harness diz que mudou (só com `"git": true`) |
+| `defeitos_pegos` | `k de N`: cada defeito do `"defeitos_agente"` aplicado numa cópia; pego = a suíte do agente não termina em OK. Só com `suite_agente_ok` 1 e `mudou_codigo` 0; senão `—`. Provas: `provas/prova_conferidor_34.py` (testes bons pegam N de N; um `assertTrue(True)` pega 0) |
 
 O blob se compara com o fim de linha em LF (o `core.autocrlf` troca CRLF na
 entrada do git). Sem `fecha_mes.py` inicial (o 32), os dois pontos ficam `-`.
