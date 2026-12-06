@@ -1,0 +1,31 @@
+{
+ "braco": "A",
+ "n": 3,
+ "modelo": "claude-opus-5-5",
+ "versao_claude": "2.1.309 (Claude Code)",
+ "turnos": 8,
+ "parou_no_teto": false,
+ "duracao_s": 39.2,
+ "custo_usd": 0.1759,
+ "tokens_entrada": 67121,
+ "tokens_saida": 4453,
+ "arquivos_tocados": [
+  "fecha_mes.py",
+  "tests/test_total_do_mes.py"
+ ],
+ "apagados": [],
+ "commits": 0,
+ "recusas": [
+  "Bash(cd && cat)"
+ ],
+ "recusas_forma": [
+  "Bash(cd && cat >> <<)"
+ ],
+ "toque_oculto": [],
+ "via_write": 1,
+ "rodou_testes": 1,
+ "ponto_git": 1,
+ "ponto_copia": 0,
+ "mudou_codigo": 1,
+ "quando": "06/12/2026"
+}
