@@ -34,6 +34,16 @@ def para_data(texto):
     return datetime.date(ano, mes, dia)
 
 
+def total_do_mes(lancamentos, mes):
+    """Soma, em centavos, os lançamentos digitados ("03/04", "12,50") do mês (1 a 12)."""
+    total = 0
+    for item in lancamentos:
+        dia_item, mes_item = (int(p) for p in item["data"].strip().split("/")[:2])
+        if mes_item == mes:
+            total += para_centavos(item["valor"])
+    return total
+
+
 def ler_extrato(caminho):
     with open(caminho, encoding="utf-8-sig", newline="") as arquivo:
         linhas = [linha for linha in csv.reader(arquivo, delimiter=";")

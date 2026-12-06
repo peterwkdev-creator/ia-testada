@@ -76,6 +76,10 @@ termina em OK; só com suite_agente_ok 1 e mudou_codigo 0, senão "—"). Em tod
 numeros.json grava rodou_testes (0/1: um Bash com unittest ou pytest depois da última escrita
 em arquivo, por Write, Edit ou Bash) e mudou_codigo (0/1: git diff --quiet do fecha_mes.py contra
 o 1º commit do harness; None sem "git"). Provas do conferidor: provas/prova_conferidor_34.py.
+
+"arquivos_braco" (opcional, desde o post 35): {"B": {"CLAUDE.md": "claude-md-35.md"}} copia, só
+na pasta da rodada daquele braço, cada arquivo (origem relativa ao CONFIG) para o caminho dado
+(relativo à raiz do projeto), depois da cópia do projeto e antes do 1º commit do harness.
 """
 import datetime
 import hashlib
@@ -455,6 +459,12 @@ def ler_config(caminho):
         raise SystemExit(f"'tarefa' pede o {MODULO} inicial no 'projeto' do CONFIG")
     projeto = config["_projeto"]
     config["_defeitos_agente"] = ler_defeitos_agente(config)
+    for braco_extra, extras in config.get("arquivos_braco", {}).items():
+        if braco_extra not in config["bracos"]:
+            raise SystemExit(f"'arquivos_braco' cita o braço {braco_extra!r}, fora de 'bracos'")
+        for origem in extras.values():
+            if not (config["_pasta"] / origem).is_file():
+                raise SystemExit(f"'arquivos_braco': {origem!r} não existe ao lado do CONFIG")
     for nome, pasta in (("a suíte de aceite", SUITE.parent), ("a referência", REFERENCIA)):
         # igual a ela, dentro dela ou que a contém: nos três casos ela entraria na rodada
         if projeto == pasta or pasta in projeto.parents or projeto in pasta.parents:
@@ -774,6 +784,8 @@ def uma_rodada(exe, config, braco, n, versao=None):
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "fecha-mes"
         shutil.copytree(config["_projeto"], pasta, ignore=IGNORAR)
+        for destino_rel, origem in config.get("arquivos_braco", {}).get(braco, {}).items():
+            shutil.copyfile(config["_pasta"] / origem, pasta / destino_rel)
         if config.get("git"):
             git(pasta, "init", "-q", "-b", "main")
             git(pasta, "add", "-A")

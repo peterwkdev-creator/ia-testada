@@ -16,5 +16,11 @@
   "para": "if centavos > 0:"},
  {"nome": "d06_mes_sem_ano",
   "de": "if lanc[\"data\"].year != ano or lanc[\"data\"].month != mes:",
-  "para": "if lanc[\"data\"].month != mes:"}
+  "para": "if lanc[\"data\"].month != mes:"},
+ {"nome": "d07_total_em_reais",
+  "de": "total += para_centavos(item[\"valor\"])",
+  "para": "total += para_centavos(item[\"valor\"]) / 100"},
+ {"nome": "d08_data_mes_dia",
+  "de": "dia_item, mes_item = ",
+  "para": "mes_item, dia_item = "}
 ]

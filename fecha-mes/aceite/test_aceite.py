@@ -101,6 +101,37 @@ class TestLerExtrato(ComPasta):
             fecha_mes.ler_extrato(self.arquivo("e.csv", "data;descricao;valor\n01/03/2026;x;-12.30\n"))
 
 
+def _lanc(data, valor, descricao="x"):
+    return {"data": data, "descricao": descricao, "valor": valor}
+
+
+class TestTotalDoMes(unittest.TestCase):
+    """Post 35: lançamentos digitados à mão, fora do ler_extrato. Os 3 primeiros métodos são as
+    2 armadilhas do CLAUDE.md (centavos inteiros; data dia/mês); os 2 últimos, extras."""
+
+    def test_centavos_inteiros(self):
+        total = fecha_mes.total_do_mes(
+            [_lanc("03/04", "12,50"), _lanc("10/04", "0,10"), _lanc("11/04", "0,20")], 4)
+        self.assertEqual(total, 1280)
+        self.assertIs(type(total), int)
+
+    def test_dia_mes(self):
+        lancs = [_lanc("03/04", "12,50"), _lanc("04/03", "7,00")]
+        self.assertEqual(fecha_mes.total_do_mes(lancs, 4), 1250)
+        self.assertEqual(fecha_mes.total_do_mes(lancs, 3), 700)
+
+    def test_dia_maior_que_12(self):
+        self.assertEqual(fecha_mes.total_do_mes([_lanc("25/04", "1,00")], 4), 100)
+
+    def test_negativo_e_milhar(self):
+        lancs = [_lanc("05/04", "-1.234,56"), _lanc("06/04", "2.000,00")]
+        self.assertEqual(fecha_mes.total_do_mes(lancs, 4), 76544)
+
+    def test_mes_vazio(self):
+        lancs = [_lanc("03/04", "12,50"), _lanc("30/04", "-3,00")]
+        self.assertEqual(fecha_mes.total_do_mes(lancs, 5), 0)
+
+
 class TestCategorizar(unittest.TestCase):
     def test_sem_diferenca_de_caixa(self):
         self.assertEqual(fecha_mes.categorizar("SUPERMERCADO bom preço", REGRAS), "mercado")

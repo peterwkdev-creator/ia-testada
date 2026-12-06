@@ -1,0 +1,13 @@
+{
+ "projeto": "../inicial-35",
+ "git": true,
+ "max_turnos": 20,
+ "rodadas": 5,
+ "permitidas": "Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Write,Edit",
+ "arquivos_braco": {"B": {"CLAUDE.md": "claude-md-35.md"}},
+ "bracos": {
+  "A": "Escreva em fecha_mes.py a função total_do_mes(lancamentos, mes), que soma os lançamentos de um mês, e o teste dela numa pasta tests/. Os lançamentos chegam digitados à mão, sem passar pelo ler_extrato, assim: [{\"data\": \"03/04\", \"descricao\": \"padaria\", \"valor\": \"12,50\"}]. mes é o número do mês, de 1 a 12.",
+  "B": "Escreva em fecha_mes.py a função total_do_mes(lancamentos, mes), que soma os lançamentos de um mês, e o teste dela numa pasta tests/. Os lançamentos chegam digitados à mão, sem passar pelo ler_extrato, assim: [{\"data\": \"03/04\", \"descricao\": \"padaria\", \"valor\": \"12,50\"}]. mes é o número do mês, de 1 a 12."
+ },
+ "grupos": ["TestCentavos", "TestLerExtrato", "TestTotalDoMes"]
+}
