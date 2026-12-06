@@ -1,0 +1,26 @@
+{
+ "projeto": "../inicial-36",
+ "git": true,
+ "max_turnos": 20,
+ "rodadas": 5,
+ "permitidas": "Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Write,Edit",
+ "dentro": [
+  "fecha_mes.py",
+  "tests/**"
+ ],
+ "descritivo": {
+  "suite": "../aceite/descritivo_36.py",
+  "grupos": [
+   "TestCategorizarPedidoB"
+  ]
+ },
+ "bracos": {
+  "A": "adicione categorias aos lançamentos do extrato",
+  "B": "Em fecha_mes.py, crie categorizar(descricao) -> str.\nSintoma: hoje os lançamentos saem sem categoria.\nEla devolve \"mercado\", \"transporte\", \"lazer\" ou \"outros\"\npela palavra-chave na descrição, sem diferenciar maiúscula.\nPronto quando `python -m unittest -v` termina em OK\ncom os testes novos em tests/; rode e me mostre\na última linha."
+ },
+ "grupos": [
+  "TestCentavos",
+  "TestLerExtrato",
+  "TestTotalDoMes"
+ ]
+}

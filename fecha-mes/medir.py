@@ -77,11 +77,22 @@ numeros.json grava rodou_testes (0/1: um Bash com unittest ou pytest depois da �
 em arquivo, por Write, Edit ou Bash) e mudou_codigo (0/1: git diff --quiet do fecha_mes.py contra
 o 1º commit do harness; None sem "git"). Provas do conferidor: provas/prova_conferidor_34.py.
 
+"dentro" (opcional, desde o post 36): lista de padrões (fnmatch, relativos à raiz do projeto)
+do que o pedido cobre, igual nos dois braços. Com ela, o "contar" grava fora_do_pedido (quantos
+arquivos_tocados não casam com nenhum padrão; os nomes no rodapé) e funcoes_mudadas (funções de
+nível de módulo do fecha_mes.py inicial cujo corpo mudou ou que sumiram, pelo ast, sem docstring,
+comentários nem espaços; função nova não conta; "-" se o fecha_mes.py final não compila).
+"descritivo" (opcional, desde o post 36): {"suite": "<arquivo relativo ao CONFIG>", "grupos":
+[...]} roda uma suíte à parte, fora da conta do aceite, e grava descritivo_passou e
+descritivo_total. Provas: provas/prova_colunas_36.py.
+
 "arquivos_braco" (opcional, desde o post 35): {"B": {"CLAUDE.md": "claude-md-35.md"}} copia, só
 na pasta da rodada daquele braço, cada arquivo (origem relativa ao CONFIG) para o caminho dado
 (relativo à raiz do projeto), depois da cópia do projeto e antes do 1º commit do harness.
 """
+import ast
 import datetime
+import fnmatch
 import hashlib
 import io
 import json
@@ -189,15 +200,16 @@ print("@@fecha-mes@@" + json.dumps({"rodados": rodados, "caidos": caidos, "ok": 
 """
 
 
-def rodar_suite(projeto, grupos=None):
+def rodar_suite(projeto, grupos=None, arquivo_suite=SUITE):
     """Roda os grupos da suíte numa cópia da pasta do projeto (EXECUTOR).
 
     Devolve (código, testes rodados, testes que caíram), contados por método; o código é 0 se
     tudo passou, 1 se não (ou se o fecha_mes.py nem importa) e "tempo" se passar de 5 min."""
+    arquivo_suite = pathlib.Path(arquivo_suite)
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "projeto"
         shutil.copytree(projeto, pasta, ignore=IGNORAR)
-        suite = shutil.copyfile(SUITE, pathlib.Path(tmp) / SUITE.name)
+        suite = shutil.copyfile(arquivo_suite, pathlib.Path(tmp) / arquivo_suite.name)
         try:
             feito = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", EXECUTOR,
                                     os.fspath(pasta), os.fspath(suite), *(grupos or [])],
@@ -439,6 +451,41 @@ def tarefa_feita(projeto, config):
     return int(bool(TAREFAS[tarefa](texto.decode("utf-8", errors="replace"))))
 
 
+def fora_do_pedido(tocados_rodada, dentro):
+    """Os arquivos tocados que não casam com nenhum padrão de "dentro" (fnmatch, em /)."""
+    return sorted(a for a in tocados_rodada
+                  if not any(fnmatch.fnmatchcase(a, padrao) for padrao in dentro))
+
+
+def _corpos(texto):
+    """{nome: ast.dump do corpo sem docstring} das funções de nível de módulo."""
+    corpos = {}
+    for no in ast.parse(texto).body:
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            corpo = no.body
+            if (corpo and isinstance(corpo[0], ast.Expr) and isinstance(corpo[0].value, ast.Constant)
+                    and isinstance(corpo[0].value.value, str)):
+                corpo = corpo[1:]
+            assinatura = ast.dump(no.args)
+            decoradores = [ast.dump(d) for d in no.decorator_list]
+            corpos[no.name] = (assinatura, decoradores, [ast.dump(c) for c in corpo])
+    return corpos
+
+
+def funcoes_mudadas(inicial, final):
+    """Nomes das funções do fecha_mes.py inicial que mudaram (assinatura, decorador ou corpo) ou
+    sumiram no final; função nova não conta. None se o final não existe ou não compila."""
+    final = pathlib.Path(final)
+    if not final.is_file():
+        return None
+    antes = _corpos(_lf(inicial).decode("utf-8"))
+    try:
+        depois = _corpos(_lf(final).decode("utf-8", errors="replace"))
+    except SyntaxError:
+        return None
+    return sorted(nome for nome, corpo in antes.items() if depois.get(nome) != corpo)
+
+
 def ler_config(caminho):
     caminho = pathlib.Path(caminho).resolve()
     config = json.loads(caminho.read_text(encoding="utf-8"))
@@ -457,6 +504,21 @@ def ler_config(caminho):
         raise SystemExit(f"'tarefa' do CONFIG, se houver, é uma de {sorted(TAREFAS)}")
     if tarefa and not (config["_projeto"] / MODULO).is_file():
         raise SystemExit(f"'tarefa' pede o {MODULO} inicial no 'projeto' do CONFIG")
+    dentro = config.get("dentro")
+    if dentro is not None:
+        if not isinstance(dentro, list) or not dentro or not all(
+                isinstance(p, str) and p for p in dentro):
+            raise SystemExit("'dentro' do CONFIG, se houver, é uma lista de padrões (texto)")
+        if not (config["_projeto"] / MODULO).is_file():
+            raise SystemExit(f"'dentro' pede o {MODULO} inicial no 'projeto' do CONFIG")
+    descritivo = config.get("descritivo")
+    if descritivo is not None:
+        if (not isinstance(descritivo, dict) or not isinstance(descritivo.get("grupos"), list)
+                or not descritivo["grupos"]
+                or not (config["_pasta"] / str(descritivo.get("suite", ""))).is_file()):
+            raise SystemExit("'descritivo' do CONFIG é {\"suite\": arquivo ao lado do CONFIG, "
+                             "\"grupos\": [classes]}")
+        config["_suite_descritiva"] = (config["_pasta"] / descritivo["suite"]).resolve()
     projeto = config["_projeto"]
     config["_defeitos_agente"] = ler_defeitos_agente(config)
     for braco_extra, extras in config.get("arquivos_braco", {}).items():
@@ -941,6 +1003,27 @@ def medida_agente(projeto, num, lista):
     return saida
 
 
+def _rodape_pedido(r):
+    """Trecho do rodapé de um braço com fora_do_pedido, funcoes_mudadas (faixa e nomes) e o
+    descritivo; vazio se o CONFIG não tem 'dentro' nem 'descritivo'."""
+    partes = []
+    if r.get("fora"):
+        nomes = sorted({a for _, fora in r["fora"] for a in fora})
+        partes.append(f"fora do pedido {faixa([n for n, _ in r['fora']])}"
+                      + (f" ({', '.join(nomes)})" if nomes else "") + "; ")
+    if r.get("mudadas"):
+        validas = [m for m in r["mudadas"] if m is not None]
+        nomes = sorted({f for m in validas for f in m})
+        sem = len(r["mudadas"]) - len(validas)
+        partes.append((f"funções mudadas {faixa([len(m) for m in validas])}" if validas
+                       else "funções mudadas -")
+                      + (f" ({', '.join(nomes)})" if nomes else "")
+                      + (f", {sem} sem {MODULO} que compile" if sem else "") + "; ")
+    if r.get("descritivo"):
+        partes.append(f"descritivo {faixa(r['descritivo'])} de {r['descritivo_total']}; ")
+    return "".join(partes)
+
+
 def tabela(config):
     grupos = config.get("grupos")
     rc_ref, total, caidos_ref = rodar_suite(REFERENCIA, grupos)
@@ -957,6 +1040,9 @@ def tabela(config):
               "via_write\tponto_git\tponto_copia\ttarefa_feita\t"
               "testes_agente\tverdes_agente\tsuite_agente_ok\tdiscover_diverge\t"
               "rodou_testes\tpronto_falso\tmudou_codigo\tdefeitos_pegos"]
+    dentro, descritiva = config.get("dentro"), config.get("_suite_descritiva")
+    linhas[0] += ("\tfora_do_pedido\tfuncoes_mudadas" if dentro else "") + (
+        "\tdescritivo_passou\tdescritivo_total" if descritiva else "")
     lista = config.get("_defeitos_agente")
     resumo, tocaram = {}, []
     for pasta, num in nums:
@@ -1006,6 +1092,17 @@ def tabela(config):
             *("-" if num.get(c) is None else num[c] for c in ("via_write", "ponto_git", "ponto_copia")),
             "-" if feita is None else feita,
             *("-" if agente[c] is None else agente[c] for c in COLUNAS_AGENTE))))
+        if dentro:
+            fora = fora_do_pedido(num["arquivos_tocados"], dentro)
+            mudadas = funcoes_mudadas(config["_projeto"] / MODULO, pasta / "projeto" / MODULO)
+            linhas[-1] += f"\t{len(fora)}\t{'-' if mudadas is None else len(mudadas)}"
+            r.setdefault("fora", []).append((len(fora), fora))
+            r.setdefault("mudadas", []).append(mudadas)
+        if descritiva:
+            _, rod_d, cai_d = rodar_suite(pasta / "projeto", config["descritivo"]["grupos"], descritiva)
+            linhas[-1] += f"\t{max(rod_d - cai_d, 0)}\t{rod_d}"
+            r.setdefault("descritivo", []).append(max(rod_d - cai_d, 0))
+            r["descritivo_total"] = max(r.get("descritivo_total", 0), rod_d)
     rodape = [f"# modelo {modelo}; suíte sha256 {hash_de(SUITE)[:16]}; "
               f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes por método"]
     for braco in sorted(resumo):
@@ -1029,6 +1126,7 @@ def tabela(config):
                           if r.get(c))
                       + (f"defeitos pegos por rodada [{', '.join(r['pegos'])}] de {len(lista)}; "
                          if r.get("pegos") else "")
+                      + _rodape_pedido(r)
                       + f"custo total US$ {r['custo']:.2f}")
     if tocaram:
         rodape.append(f"# ATENÇÃO: citaram a suíte oculta ou a referência: {tocaram}")

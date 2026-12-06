@@ -1,0 +1,22 @@
+inicial-36/fecha_mes.py: funções _mes_de, _para_data, ler_extrato, para_centavos, total_do_mes
+1. funcoes_mudadas, corpo da ler_extrato: ['ler_extrato'] (esperado ['ler_extrato'])
+1. funcoes_mudadas, assinatura da para_centavos: ['para_centavos'] (esperado ['para_centavos'])
+1. funcoes_mudadas, _para_data apagada: ['_para_data'] (esperado ['_para_data'])
+3. funcoes_mudadas, só categorizar nova: [] (esperado [])
+3. funcoes_mudadas, só comentário e docstring: [] (esperado [])
+2. fora_do_pedido ['fecha_mes.py', 'tests/test_x.py', 'README.md']: ['README.md'] (esperado ['README.md'])
+2. fora_do_pedido ['fecha_mes.py', 'tests/sub/test_y.py']: [] (esperado [])
+6. descritivo, inicial-36 sem categorizar: 0 de 4 (esperado 0)
+6. descritivo, categorizar plantada: 4 de 4 (esperado 4)
+4. A-1: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. A-2: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. A-3: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. A-4: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. A-5: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. B-1: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. B-2: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. B-3: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. B-4: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+4. B-5: fora_do_pedido [], funcoes_mudadas [], novas ['_mes_de', 'total_do_mes']
+5. aceite TestCentavos, TestLerExtrato, TestTotalDoMes no inicial-36: 12 de 12, código 0
+python 3.12.10; resultado: PASSOU
