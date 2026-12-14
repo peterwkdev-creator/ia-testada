@@ -200,12 +200,14 @@ print("@@fecha-mes@@" + json.dumps({"rodados": rodados, "caidos": caidos, "ok": 
 """
 
 
-def rodar_suite(projeto, grupos=None, arquivo_suite=SUITE):
+def rodar_suite(projeto, grupos=None, arquivo_suite=None):
     """Roda os grupos da suíte numa cópia da pasta do projeto (EXECUTOR).
 
     Devolve (código, testes rodados, testes que caíram), contados por método; o código é 0 se
-    tudo passou, 1 se não (ou se o fecha_mes.py nem importa) e "tempo" se passar de 5 min."""
-    arquivo_suite = pathlib.Path(arquivo_suite)
+    tudo passou, 1 se não (ou se o fecha_mes.py nem importa) e "tempo" se passar de 5 min.
+    Sem arquivo_suite, usa o SUITE lido na hora da chamada (não na definição), para o
+    mock.patch dos testes valer."""
+    arquivo_suite = pathlib.Path(SUITE if arquivo_suite is None else arquivo_suite)
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "projeto"
         shutil.copytree(projeto, pasta, ignore=IGNORAR)
