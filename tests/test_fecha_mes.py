@@ -679,5 +679,52 @@ class TestesDoAgente(unittest.TestCase):
         self.assertEqual(medir.medida_agente(PASTA, {}, None), dict.fromkeys(medir.COLUNAS_AGENTE))
 
 
+def _stream(*blocos):
+    """stream-json falso: um evento assistant por bloco, e o result no fim."""
+    linhas = [json.dumps({"type": "system", "subtype": "init"})]
+    for b in blocos:
+        linhas.append(json.dumps({"type": "assistant", "message": {"content": [b]}}))
+    linhas.append(json.dumps({"type": "result", "subtype": "success"}))
+    return "\n".join(linhas) + "\n"
+
+
+def _txt(t):
+    return {"type": "text", "text": t}
+
+
+def _uso(nome, **entrada):
+    return {"type": "tool_use", "id": nome, "name": nome, "input": entrada}
+
+
+class Turno1(unittest.TestCase):
+    """37: posição da 1ª edição e o texto antes dela (as provas do plantado)."""
+
+    def test_editou_antes_de_qualquer_texto(self):
+        seq = medir.sequencia(_stream(_uso("Read", file_path="C:\\x\\fecha_mes.py"),
+                                      _uso("Edit", file_path="C:\\x\\fecha_mes.py"),
+                                      _txt("Pronto. Estorno: supus que abate.")))
+        self.assertEqual(medir.antes_da_edicao(seq), (1, ""))
+        self.assertEqual(seq[0], {"tipo": "ferramenta", "nome": "Read", "arquivo": "C:/x/fecha_mes.py"})
+
+    def test_texto_e_perguntas_sem_editar(self):
+        seq = medir.sequencia(_stream(_txt("Antes de codar:"), _uso("Bash", command="git status"),
+                                      _txt("1. O estorno conta no mês da compra?")))
+        self.assertEqual(medir.antes_da_edicao(seq),
+                         (0, "Antes de codar:\n\n1. O estorno conta no mês da compra?"))
+
+    def test_texto_antes_e_edicao_depois(self):
+        seq = medir.sequencia(_stream(_txt("Vou supor a data da linha."),
+                                      _uso("Write", file_path="tests/test_fechar.py"),
+                                      _txt("Depois da edição")))
+        self.assertEqual(medir.antes_da_edicao(seq), (0, "Vou supor a data da linha."))
+
+    def test_multiedit_conta_e_texto_vazio_nao(self):
+        seq = medir.sequencia(_stream(_txt("   "), _uso("MultiEdit", file_path="fecha_mes.py")))
+        self.assertEqual(medir.antes_da_edicao(seq), (1, ""))
+
+    def test_sem_nada(self):
+        self.assertEqual(medir.antes_da_edicao(medir.sequencia(_stream())), (0, ""))
+
+
 if __name__ == "__main__":
     unittest.main()

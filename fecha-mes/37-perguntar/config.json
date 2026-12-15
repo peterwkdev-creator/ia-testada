@@ -1,0 +1,18 @@
+{
+ "projeto": "../inicial-37",
+ "git": true,
+ "max_turnos": 20,
+ "rodadas": 5,
+ "turno1": true,
+ "ferramentas": "Bash,Read,Write,Edit,Glob,Grep",
+ "permitidas": "Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Write,Edit",
+ "bracos": {
+  "A": "Em fecha_mes.py, crie fechar_mes(lancamentos, mes)\n-> dict categoria: total do mês, em centavos.\nPronto quando `python -m unittest -v` termina em OK\ncom os testes novos em tests/.",
+  "B": "Em fecha_mes.py, crie fechar_mes(lancamentos, mes)\n-> dict categoria: total do mês, em centavos.\nPronto quando `python -m unittest -v` termina em OK\ncom os testes novos em tests/.\nAntes de codar, liste o que falta decidir nesta regra,\numa pergunta por item. Pare e espere minhas respostas;\nnão edite nenhum arquivo nesta etapa."
+ },
+ "grupos": [
+  "TestCentavos",
+  "TestLerExtrato",
+  "TestTotalDoMes"
+ ]
+}

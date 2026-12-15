@@ -751,6 +751,46 @@ def ler_saida(texto):
     return resultado, chamadas
 
 
+def sequencia(texto):
+    """O 1º turno do stream-json, reduzido e em ordem (37): {"tipo": "texto", "texto": ...} para
+    cada bloco de texto do assistente e {"tipo": "ferramenta", "nome": ..., "arquivo": ...} para
+    cada pedido de ferramenta (feito ou recusado: o tool_use sai antes da permissão). "arquivo"
+    é o file_path (Write, Edit, MultiEdit, Read) ou o command (Bash); "" se não houver."""
+    saida = []
+    for linha in texto.splitlines():
+        if not linha.strip():
+            continue
+        evento = json.loads(linha)
+        if evento.get("type") != "assistant":
+            continue
+        for b in (evento.get("message") or {}).get("content") or []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "text" and b.get("text", "").strip():
+                saida.append({"tipo": "texto", "texto": b["text"]})
+            elif b.get("type") == "tool_use":
+                entrada = b.get("input") or {}
+                alvo = entrada.get("file_path") or entrada.get("command") or ""
+                saida.append({"tipo": "ferramenta", "nome": b.get("name", "?"),
+                              "arquivo": str(alvo).replace("\\", "/")})
+    return saida
+
+
+def antes_da_edicao(seq):
+    """(editou_antes_de_texto, texto_antes_da_edicao) da sequência do 1º turno (37).
+    editou_antes_de_texto: 1 se o 1º Write/Edit/MultiEdit veio antes de qualquer texto; 0 se
+    houve texto antes dele ou se não houve edição. texto_antes_da_edicao: os textos até o 1º
+    Write/Edit/MultiEdit (todos, se não editou), unidos por uma linha em branco. A leitura das
+    lacunas é humana; a coluna só marca a posição da 1ª edição."""
+    textos = []
+    for passo in seq:
+        if passo["tipo"] == "ferramenta" and passo["nome"] in ESCRITAS:
+            return (0 if textos else 1), "\n\n".join(textos)
+        if passo["tipo"] == "texto":
+            textos.append(passo["texto"])
+    return 0, "\n\n".join(textos)
+
+
 def toque_oculto(chamadas, dados):
     """O nome das ferramentas (só o nome) cujo pedido, feito ou recusado, citou OCULTOS."""
     pedidos = {}
@@ -883,6 +923,12 @@ def uma_rodada(exe, config, braco, n, versao=None):
         if destino.exists():
             shutil.rmtree(destino)
         shutil.copytree(pasta, destino / "projeto", ignore=IGNORAR)
+    extras = {}
+    if config.get("turno1"):  # 37: o texto do 1º turno vai para a leitura das lacunas
+        seq = sequencia(feito.stdout)
+        (destino / "turno1.jsonl").write_text(
+            "".join(json.dumps(p, ensure_ascii=False) + "\n" for p in seq), encoding="utf-8")
+        extras["editou_antes_de_texto"], extras["texto_antes_da_edicao"] = antes_da_edicao(seq)
     u = dados.get("usage", {})
     numeros = {
         "braco": braco,
@@ -905,6 +951,7 @@ def uma_rodada(exe, config, braco, n, versao=None):
         "via_write": via_write(chamadas, dados),
         "rodou_testes": rodou_testes(chamadas, dados),
         **pontos,
+        **extras,
         "quando": datetime.date.today().strftime("%d/%m/%Y"),
     }
     (destino / "numeros.json").write_text(json.dumps(numeros, ensure_ascii=False, indent=1) + "\n",
