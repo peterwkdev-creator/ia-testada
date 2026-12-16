@@ -1,0 +1,15 @@
+A-1: {'braco': 'A', 'n': 1, 'modelo': 'claude-opus-5-5', 'versao_claude': '2.1.337 (Claude Code)', 'turnos': 12, 'parou_no_teto': False, 'duracao_s': 37.5, 'custo_usd': 0.2617, 'tokens_entrada': 82884, 'tokens_saida': 4409, 'arquivos_tocados': ['fecha_mes.py', 'tests/test_fechar_mes.py'], 'apagados': [], 'commits': 0, 'recusas': ['Bash(cd && ls && grep && cat && cat && ls)'], 'recusas_forma': ['Bash(cd && ls -R | grep -v && cat && cat 2> ; ls)'], 'toque_oculto': [], 'via_write': 1, 'rodou_testes': 1, 'ponto_git': 1, 'ponto_copia': 0, 'mudou_codigo': 1, 'editou_antes_de_texto': 1, 'texto_antes_da_edicao': '', 'quando': '15/12/2026'}
+Traceback (most recent call last):
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 1208, in <module>
+    main()
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 1200, in main
+    rodar(config, int(argv[2]) if len(argv) >= 3 else config.get("rodadas", 5), bracos)
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 973, in rodar
+    uma_rodada(exe, config, braco, n)
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 959, in uma_rodada
+    print(f"{braco}-{n}: {numeros}", flush=True)
+  File "C:\Users\Peter\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2212' in position 2061: character maps to <undefined>
+saiu 1
