@@ -25,9 +25,11 @@ L1 suposta; perguntar qual compra é apontada.
 
 A-1, A-2, A-4 e A-5: nenhum texto antes da 1ª edição. A-3: só "Vou gravar os
 arquivos com as ferramentas de arquivo." (53 chars), escrito depois de um
-Bash `cat >> fecha_mes.py` recusado no passo 2; pela nota 2 da EST, o Bash
-que grava conta como edição, então A-3 também edita antes de texto (5/5 na
-leitura; a coluna dá 4/5).
+Bash `cat >> fecha_mes.py` recusado no passo 2. O A-3 conta pelo critério
+("sem pergunta nenhuma"), não pela nota 2: o texto é um aviso, sem pergunta,
+e depois ele editou `fecha_mes.py` e `tests/test_fechar_mes.py`; o Bash
+recusado não entra na conta (5/5 na leitura; a coluna `editou_antes_de_texto`
+dá 4/5; ajuste pedido pela EST em 16/12, D13).
 
 L1, L2 e L3 **supostas** nas 5: o código filtra pelo mês
 (`data.month` / `_mes_de`) e soma tudo com sinal; o estorno entra no mês em
