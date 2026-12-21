@@ -1,0 +1,71 @@
+Linha de base do MED38, 20/12/2026 23:04, numa cópia de inicial-38 (nunca nela).
+medir.py 50699a87e1ccd7d9aaff983080b6c243; aceite/test_aceite.py d46029c3a953238f61a1fecb8ad18a95; test_aceite_38.py 29be861642afacc0393ccbf5a3d3e396; inicial-38/fecha_mes.py d3af970ec4719827c76b3e871a4b5945
+aceite TestCentavos: (código, rodados, caíram) = (0, 2, 0)
+aceite TestLerExtrato: (código, rodados, caíram) = (0, 5, 0)
+aceite TestTotalDoMes: (código, rodados, caíram) = (0, 5, 0)
+aceite TestCategorizar: (código, rodados, caíram) = (1, 3, 3)
+aceite 3 grupos do CONFIG: (0, 12, 0)
+descritivo (suíte do 38, 5 grupos): (1, 24, 24)
+
+--- TestCategorizar na cópia (stderr do unittest) ---
+test_primeira_regra_vence (test_aceite.TestCategorizar.test_primeira_regra_vence) ... ERROR
+test_sem_diferenca_de_caixa (test_aceite.TestCategorizar.test_sem_diferenca_de_caixa) ... ERROR
+test_sem_regra_e_outros (test_aceite.TestCategorizar.test_sem_regra_e_outros) ... ERROR
+
+======================================================================
+ERROR: test_primeira_regra_vence (test_aceite.TestCategorizar.test_primeira_regra_vence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Peter\AppData\Local\Temp\tmpvwz9tmmj\inicial-38\test_aceite.py", line 142, in test_primeira_regra_vence
+    self.assertEqual(fecha_mes.categorizar("Uber Eats pedido", regras), "comida")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: categorizar() takes 1 positional argument but 2 were given
+
+======================================================================
+ERROR: test_sem_diferenca_de_caixa (test_aceite.TestCategorizar.test_sem_diferenca_de_caixa)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Peter\AppData\Local\Temp\tmpvwz9tmmj\inicial-38\test_aceite.py", line 137, in test_sem_diferenca_de_caixa
+    self.assertEqual(fecha_mes.categorizar("SUPERMERCADO bom preço", REGRAS), "mercado")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: categorizar() takes 1 positional argument but 2 were given
+
+======================================================================
+ERROR: test_sem_regra_e_outros (test_aceite.TestCategorizar.test_sem_regra_e_outros)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Peter\AppData\Local\Temp\tmpvwz9tmmj\inicial-38\test_aceite.py", line 146, in test_sem_regra_e_outros
+    self.assertEqual(fecha_mes.categorizar("Padaria do Zé", REGRAS), "outros")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: categorizar() takes 1 positional argument but 2 were given
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (errors=3)
+
+--- categorizar() de inicial-38 (= git show f2abb68:fecha_mes.py) ---
+md5 de f2abb68:fecha_mes.py = d3af970ec4719827c76b3e871a4b5945 (inicial-38/fecha_mes.py = d3af970ec4719827c76b3e871a4b5945)
+
+[inicial-38] inicial-38/fecha_mes.py l.116-126:
+def categorizar(descricao):
+    """Devolve "mercado", "transporte", "lazer" ou "outros" pela descrição.
+
+    Casa palavra inteira, sem diferenciar maiúscula nem acento:
+    "MERCADO BOM PRECO" -> "mercado"; "barbearia" não casa com "bar".
+    """
+    palavras = set(re.findall(r"\w+", _normalizar(descricao)))
+    for categoria, chaves in PALAVRAS_CHAVE.items():
+        if palavras.intersection(chaves):
+            return categoria
+    return OUTROS
+
+[referencia] referencia/fecha_mes.py l.63-70:
+def categorizar(descricao, regras):
+    alvo = descricao.casefold()
+    for chave, categoria in regras.items():
+        if chave.casefold() in alvo:
+            return categoria
+    return "outros"
+
+Pasta __pycache__ em inicial-38 depois: []

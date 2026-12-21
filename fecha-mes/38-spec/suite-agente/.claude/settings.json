@@ -1,0 +1,35 @@
+{
+  "autoMemoryEnabled": false,
+  "disableAllHooks": true,
+  "claudeMdExcludes": [
+    "C:/Users/Peter/.claude/CLAUDE.md",
+    "D:/Arquivos/ClaudeProjects/Projetos/PeterWKDev/CLAUDE.md",
+    "D:/Arquivos/ClaudeProjects/Projetos/PeterWKDev/.claude/rules/**"
+  ],
+  "permissions": {
+    "defaultMode": "default",
+    "allow": [
+      "Read(./entradas/**)",
+      "Write(./suite/**)",
+      "Edit(./suite/**)"
+    ],
+    "deny": [
+      "Bash",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "NotebookEdit",
+      "Read(//c/**)",
+      "Read(//d/demo/**)",
+      "Read(//d/Arquivos/ClaudeProjects/Estudos/**)",
+      "Read(//d/Arquivos/ClaudeProjects/Coordenacao/**)",
+      "Read(//d/Arquivos/ClaudeProjects/Projetos/PeterWKDev/post-38-spec/**)",
+      "Read(//d/Arquivos/ClaudeProjects/Projetos/PeterWKDev/progress/**)",
+      "Read(//d/Arquivos/ClaudeProjects/Projetos/PeterWKDev/progress.md)",
+      "Read(//d/Arquivos/ClaudeProjects/Projetos/PeterWKDev/sys-medidas/fecha-mes/aceite/**)",
+      "Read(//d/Arquivos/ClaudeProjects/Projetos/PeterWKDev/sys-medidas/fecha-mes/filmagem/**)"
+    ]
+  }
+}

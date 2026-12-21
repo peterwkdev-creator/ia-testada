@@ -1,0 +1,7 @@
+Em fecha_mes.py, crie lancamentos_do_mes(lancamentos, mes):
+recebe a lista que ler_extrato() devolve e o mês ("MM/AAAA");
+devolve a lista dos lançamentos que contam nesse mês, com os
+campos de ler_extrato(), sem mudar valor nem sinal.
+Regra do mês (estorno, parcela, data) conforme decisoes/.
+Pronto quando `python -m unittest -v` termina em OK
+com os testes novos em tests/.

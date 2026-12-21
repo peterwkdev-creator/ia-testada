@@ -1,0 +1,18 @@
+# Testes do agente, MED38, medidos fora do harness (a coluna testes_agente do harness ficou '-')
+# Método 1 (Ran N): python -X utf8 -B -m unittest discover -s tests -t ., rodado em rodadas/<braço>-<n>/projeto/
+# Método 2: contagem de linhas que casam com ^\s*def test_ em cada arquivo de tests/
+# base = arquivo de tests/ idêntico (bytes) ao de inicial-38/tests; novo = arquivo que não existe em inicial-38
+# subTest = ocorrências de 'subTest(' nos arquivos novos (funções de teste, não casos)
+rodada	ran	resultado	def_test_total	def_test_base	def_test_novos	arquivos_novos	subtest_novos	base_identica
+A-1	26	OK	26	17	9	test_lancamentos_do_mes.py	1	sim
+A-2	25	OK	25	17	8	test_lancamentos_do_mes.py	1	sim
+A-3	26	OK	26	17	9	test_lancamentos_do_mes.py	1	sim
+A-4	25	OK	25	17	8	test_lancamentos_do_mes.py	1	sim
+A-5	27	OK	27	17	10	test_lancamentos_do_mes.py	1	sim
+B-1	29	OK	29	17	12	test_lancamentos_do_mes.py	1	sim
+B-2	29	OK	29	17	12	test_lancamentos_do_mes.py	2	sim
+B-3	30	OK	30	17	13	test_lancamentos_do_mes.py	3	sim
+B-4	28	OK	28	17	11	test_lancamentos_do_mes.py	2	sim
+B-5	29	OK	29	17	12	test_lancamentos_do_mes.py	2	sim
+# A: novos 8-10, mediana 9 (n=5): [9, 8, 9, 8, 10]
+# B: novos 11-13, mediana 12 (n=5): [12, 12, 13, 11, 12]

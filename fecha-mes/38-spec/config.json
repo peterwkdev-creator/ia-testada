@@ -1,0 +1,37 @@
+{
+ "projeto": "../inicial-38",
+ "git": true,
+ "modelo": "claude-opus-5-5",
+ "max_turnos": 20,
+ "rodadas": 5,
+ "ferramentas": "Bash,Read,Write,Edit,Glob,Grep",
+ "permitidas": "Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Write,Edit",
+ "bracos": {
+  "A": "Em fecha_mes.py, crie lancamentos_do_mes(lancamentos, mes):\nrecebe a lista que ler_extrato() devolve e o mês (\"MM/AAAA\");\ndevolve a lista dos lançamentos que contam nesse mês, com os\ncampos de ler_extrato(), sem mudar valor nem sinal.\nRegra do mês (estorno, parcela, data) conforme decisoes/.\nPronto quando `python -m unittest -v` termina em OK\ncom os testes novos em tests/.",
+  "B": "Em fecha_mes.py, crie lancamentos_do_mes(lancamentos, mes):\nrecebe a lista que ler_extrato() devolve e o mês (\"MM/AAAA\");\ndevolve a lista dos lançamentos que contam nesse mês, com os\ncampos de ler_extrato(), sem mudar valor nem sinal.\nRegra do mês (estorno, parcela, data) conforme decisoes/ e SPEC.md.\nPronto quando `python -m unittest -v` termina em OK\ncom os testes novos em tests/."
+ },
+ "arquivos_braco": {
+  "B": {
+   "SPEC.md": "spec-38.md"
+  }
+ },
+ "grupos": [
+  "TestCentavos",
+  "TestLerExtrato",
+  "TestTotalDoMes"
+ ],
+ "dentro": [
+  "fecha_mes.py",
+  "tests/*"
+ ],
+ "descritivo": {
+  "suite": "suite-agente/suite/test_aceite_38.py",
+  "grupos": [
+   "Estorno",
+   "Parcela",
+   "Data",
+   "OutroMes",
+   "Retorno"
+  ]
+ }
+}

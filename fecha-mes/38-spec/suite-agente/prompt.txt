@@ -1,0 +1,50 @@
+Escreva uma suíte de testes de aceite em Python (unittest, só a biblioteca
+padrão) para uma função que ainda não existe. Ela vai medir, depois, o
+código que outros agentes escreverem a partir do mesmo pedido.
+
+Leia só estes arquivos, todos em entradas/:
+- entradas/pedido-a.txt: o pedido que o outro agente recebe.
+- entradas/decisoes/0001-estorno.md, 0002-parcela.md e 0003-data.md: as
+  decisões do projeto que o pedido cita.
+
+Cada lançamento é um dict na forma que ler_extrato() devolve no
+fecha_mes.py do projeto: {"data": datetime.date, "descricao": str,
+"centavos": int}.
+
+Grave um arquivo só: suite/test_aceite_38.py. Nada mais.
+
+Como a suíte roda: o diretório de trabalho é a raiz do projeto testado,
+onde está fecha_mes.py. Antes do import, ponha os.getcwd() no início do
+sys.path e importe com "import fecha_mes"; a função é
+fecha_mes.lancamentos_do_mes(lancamentos, mes), com mes no formato
+"MM/AAAA". Monte os lançamentos direto como dicts na forma acima (não leia
+CSV). Dados fictícios.
+
+A suíte cobra só o que as decisões e o pedido dizem:
+1. Um estorno como o do contexto da decisão 0001 (valor positivo,
+   descrição com ESTORNO) conta no mês da data da linha do estorno, mesmo
+   quando a compra é de outro mês. Não cobre variação de caixa nem outra
+   forma de reconhecer estorno.
+2. Parcela conta com o valor da linha, só a parcela, sem projetar o total
+   nem as parcelas restantes.
+3. Vale só a data da linha: um texto de data ou de parcela na descrição
+   (como "03/06") não muda o mês; a linha de 27/02 fica fora de março.
+4. Lançamento de outro mês não entra (inclui o mesmo mês de outro ano).
+5. O retorno é a lista dos lançamentos que contam no mês, com os campos de
+   ler_extrato(), valor e sinal como vieram (o pedido diz "sem mudar valor
+   nem sinal").
+
+A suíte NÃO cobra:
+- que a lista de entrada fique igual depois da chamada;
+- o abate do estorno na categoria da compra (é da soma por categoria, fora
+  desta função);
+- a ordem do retorno (o pedido não a fixa): compare sem depender da ordem;
+- mês em formato inválido ou outro erro que o pedido e as decisões não
+  descrevem. Se achar que um caso desses vale, escreva-o numa classe
+  separada chamada ForaDaContagem, com o motivo na docstring.
+
+Cada teste tem uma docstring de uma linha com a fonte: "decisão 0001",
+"decisão 0002", "decisão 0003" ou "pedido" (o item 4 vem do "MM/AAAA" do
+pedido: fonte "pedido"). Um comportamento por teste.
+
+Ao terminar, responda com a lista dos testes (nome e fonte) e nada mais.
