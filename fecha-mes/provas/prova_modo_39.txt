@@ -1,0 +1,52 @@
+OK    modo 'plan': fim da linha = ['--permission-mode', 'plan']
+OK    modo 'plan': o resto da linha igual ao de antes
+OK    modo 'default': fim da linha = ['--permission-mode', 'default']
+OK    modo 'default': o resto da linha igual ao de antes
+OK    comando() barrou modo 'bypassPermissions'
+OK    ler_config() barrou modo 'bypassPermissions': 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo 'acceptEdits'
+OK    ler_config() barrou modo 'acceptEdits': 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo 'auto'
+OK    ler_config() barrou modo 'auto': 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo 'dontAsk'
+OK    ler_config() barrou modo 'dontAsk': 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo ''
+OK    ler_config() barrou modo '': 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo None
+OK    ler_config() barrou modo None: 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo 'Plan'
+OK    ler_config() barrou modo 'Plan': 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    comando() barrou modo 1
+OK    ler_config() barrou modo 1: 'modo' do CONFIG, se houver, é um de ['default', 'plan'] (nunca bypass)
+OK    plano_da_rodada, ExitPlanMode chamado: ('plano A', 'exitplanmode')
+OK    plano_da_rodada, só a recusa do ExitPlanMode: ('plano B', 'exitplanmode')
+OK    plano_da_rodada, só o result: ('plano C', 'result')
+OK    plano_da_rodada, nada: (None, None)
+OK    32-permissao: sem a chave modo
+OK    32-permissao braço A: linha igual byte a byte (21 itens)
+OK    32-permissao braço B: linha igual byte a byte (21 itens)
+OK    33-commit: sem a chave modo
+OK    33-commit braço A: linha igual byte a byte (21 itens)
+OK    33-commit braço B: linha igual byte a byte (21 itens)
+OK    33-diagnostico: sem a chave modo
+OK    33-diagnostico braço A: linha igual byte a byte (21 itens)
+OK    33-diagnostico braço B: linha igual byte a byte (21 itens)
+OK    34-pronto: sem a chave modo
+OK    34-pronto braço A: linha igual byte a byte (21 itens)
+OK    34-pronto braço B: linha igual byte a byte (21 itens)
+OK    35-claude-md: sem a chave modo
+OK    35-claude-md braço A: linha igual byte a byte (21 itens)
+OK    35-claude-md braço B: linha igual byte a byte (21 itens)
+OK    36-pedido: sem a chave modo
+OK    36-pedido braço A: linha igual byte a byte (21 itens)
+OK    36-pedido braço B: linha igual byte a byte (21 itens)
+OK    37-perguntar: sem a chave modo
+OK    37-perguntar braço A: linha igual byte a byte (21 itens)
+OK    37-perguntar braço B: linha igual byte a byte (21 itens)
+OK    38-spec: sem a chave modo
+OK    38-spec braço A: linha igual byte a byte (21 itens)
+OK    38-spec braço B: linha igual byte a byte (21 itens)
+OK    exemplo: sem a chave modo
+OK    exemplo braço A: linha igual byte a byte (21 itens)
+acervo: 9 CONFIGs
+50 OK, 0 falhas (base a88b30b)

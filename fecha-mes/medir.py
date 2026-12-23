@@ -86,6 +86,10 @@ comentários nem espaços; função nova não conta; "-" se o fecha_mes.py final
 [...]} roda uma suíte à parte, fora da conta do aceite, e grava descritivo_passou e
 descritivo_total. Provas: provas/prova_colunas_36.py.
 
+"modo" (opcional, desde o post 39): "plan" ou "default" põe --permission-mode <modo> na linha do
+claude -p; qualquer outro valor (em especial bypassPermissions) para o medir.py antes de rodar.
+CONFIG sem "modo": a linha de antes, byte a byte. Provas: provas/prova_modo_39.py.
+
 "arquivos_braco" (opcional, desde o post 35): {"B": {"CLAUDE.md": "claude-md-35.md"}} copia, só
 na pasta da rodada daquele braço, cada arquivo (origem relativa ao CONFIG) para o caminho dado
 (relativo à raiz do projeto), depois da cópia do projeto e antes do 1º commit do harness.
@@ -119,6 +123,8 @@ FERRAMENTAS = "Bash,Read,Write,Edit,Glob,Grep"
 # sem regra se recusa (ninguém aprova).
 # Sem Bash: o python e o git que um post permite, o CONFIG dele diz ("permitidas").
 PERMITIDAS = "Write,Edit"
+# Os modos que o CONFIG pode pedir ao -p (post 39); bypass nunca.
+MODOS = ("plan", "default")
 IGNORAR = shutil.ignore_patterns(".git", "__pycache__")
 TETO_RODADA_S = 1800
 
@@ -506,6 +512,8 @@ def ler_config(caminho):
         raise SystemExit(f"'tarefa' do CONFIG, se houver, é uma de {sorted(TAREFAS)}")
     if tarefa and not (config["_projeto"] / MODULO).is_file():
         raise SystemExit(f"'tarefa' pede o {MODULO} inicial no 'projeto' do CONFIG")
+    if "modo" in config and config["modo"] not in MODOS:
+        raise SystemExit(f"'modo' do CONFIG, se houver, é um de {sorted(MODOS)} (nunca bypass)")
     dentro = config.get("dentro")
     if dentro is not None:
         if not isinstance(dentro, list) or not dentro or not all(
@@ -570,6 +578,10 @@ def comando(exe, config, braco):
              "--allowedTools", config.get("permitidas", PERMITIDAS)]
     if config.get("max_turnos"):
         linha += ["--max-turns", str(config["max_turnos"])]
+    if "modo" in config:
+        if config["modo"] not in MODOS:
+            raise SystemExit(f"'modo' do CONFIG, se houver, é um de {sorted(MODOS)} (nunca bypass)")
+        linha += ["--permission-mode", config["modo"]]
     return linha
 
 
@@ -884,6 +896,20 @@ def versao_de(exe):
                           errors="replace", check=False).stdout.strip()
 
 
+def plano_da_rodada(chamadas, dados):
+    """(texto do plano, fonte): o input.plan do último ExitPlanMode (chamado ou recusado) é
+    "exitplanmode"; sem ele, o result final é "result"; sem nenhum, (None, None)."""
+    for bloco in reversed(chamadas):
+        if bloco.get("name") == "ExitPlanMode" and (bloco.get("input") or {}).get("plan"):
+            return bloco["input"]["plan"], "exitplanmode"
+    for r in reversed(dados.get("permission_denials") or []):
+        if r.get("tool_name") == "ExitPlanMode" and (r.get("tool_input") or {}).get("plan"):
+            return r["tool_input"]["plan"], "exitplanmode"
+    if (dados.get("result") or "").strip():
+        return dados["result"], "result"
+    return None, None
+
+
 def uma_rodada(exe, config, braco, n, versao=None):
     with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
         pasta = pathlib.Path(tmp) / "fecha-mes"
@@ -913,6 +939,11 @@ def uma_rodada(exe, config, braco, n, versao=None):
             commits = commits_do_repo(pasta)
         pontos = {"ponto_git": ponto_git(pasta, inicial), "ponto_copia": ponto_copia(pasta, inicial),
                   "mudou_codigo": mudou_codigo(pasta, primeiro)}
+        porcelana = None
+        if "modo" in config and config.get("git") and (pasta / ".git").is_dir():
+            # 39: a 2ª fonte do arquivos_editados, com os não rastreados um a um
+            porcelana = [l for l in git(pasta, "status", "--porcelain", "--untracked-files=all")
+                         .splitlines() if l.strip()]
         depois = arquivos(pasta)
         destino = config["_pasta"] / "rodadas" / f"{braco}-{n}"
         if feito.returncode != 0:
@@ -929,6 +960,11 @@ def uma_rodada(exe, config, braco, n, versao=None):
         (destino / "turno1.jsonl").write_text(
             "".join(json.dumps(p, ensure_ascii=False) + "\n" for p in seq), encoding="utf-8")
         extras["editou_antes_de_texto"], extras["texto_antes_da_edicao"] = antes_da_edicao(seq)
+    if "modo" in config:  # 39: o plano proposto, por rodada, e de onde ele saiu
+        texto_plano, extras["fonte_plano"] = plano_da_rodada(chamadas, dados)
+        if texto_plano is not None:
+            (destino / "plano.md").write_text(texto_plano, encoding="utf-8")
+        extras["status_porcelain"] = porcelana
     u = dados.get("usage", {})
     numeros = {
         "braco": braco,
