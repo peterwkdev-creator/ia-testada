@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 1244, in <module>
+    main()
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 1236, in main
+    rodar(config, int(argv[2]) if len(argv) >= 3 else config.get("rodadas", 5), bracos)
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 1009, in rodar
+    uma_rodada(exe, config, braco, n)
+  File "D:\Arquivos\ClaudeProjects\Projetos\PeterWKDev\sys-medidas\fecha-mes\medir.py", line 995, in uma_rodada
+    print(f"{braco}-{n}: {numeros}", flush=True)
+  File "C:\Users\Peter\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2212' in position 1461: character maps to <undefined>

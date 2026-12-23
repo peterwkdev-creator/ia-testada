@@ -1,0 +1,29 @@
+{
+ "projeto": "../inicial-39",
+ "git": true,
+ "modelo": "claude-opus-5-5",
+ "max_turnos": 20,
+ "rodadas": 1,
+ "modo": "default",
+ "ferramentas": "Bash,Read,Write,Edit,Glob,Grep,ExitPlanMode",
+ "permitidas": "Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Write,Edit",
+ "bracos": {
+  "C": "Leia SPEC.md, decisoes/ e fecha_mes.py.\nPlaneje o relatório mensal em texto: o total de cada categoria\ndo mês, em reais, a partir do extrato, seguindo a SPEC.md.\nPlano em passos pequenos, cada um com uma checagem passa/falha\n(python -m unittest -v).\nDepois de aprovado, o passo 1 é só gravar este plano em\nplanos/0001-relatorio-mensal.md; a implementação fica para depois."
+ },
+ "grupos": [
+  "TestCentavos",
+  "TestLerExtrato",
+  "TestTotalDoMes"
+ ],
+ "descritivo": {
+  "suite": "suite-agente/suite/test_aceite_38.py",
+  "grupos": [
+   "Estorno",
+   "Parcela",
+   "Data",
+   "OutroMes",
+   "Retorno"
+  ]
+ },
+ "turno1": true
+}

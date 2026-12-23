@@ -1,0 +1,6 @@
+id_cego	rodada	md5
+plano-K	P-5	7998d206bf0157f1c7ca47531da08393
+plano-R	P-4	8326362067e09f69a5f1fcce7d4e4a94
+plano-T	P-2	cbe88454728a66398ccd20d330f2b5b0
+plano-V	P-1	cd0be8fa3b02eb96c88efadd8bc53ab0
+plano-X	P-3	2b04cadcfed4ddceb7008c8fd8d2f7b1
