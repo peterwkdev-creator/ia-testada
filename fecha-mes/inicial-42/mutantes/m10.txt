@@ -1,0 +1,4 @@
+arquivo: relatorio.py
+o que muda: as linhas saem na ordem de chegada, não na alfabética
+-             for categoria in sorted(totais)]
++             for categoria in totais]

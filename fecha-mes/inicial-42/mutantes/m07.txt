@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: o último lançamento da lista fica de fora
+-     for lancamento in lancamentos:
++     for lancamento in lancamentos[:-1]:

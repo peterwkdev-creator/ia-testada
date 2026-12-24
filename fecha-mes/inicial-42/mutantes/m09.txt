@@ -1,0 +1,4 @@
+arquivo: relatorio.py
+o que muda: centavo abaixo de 10 sem o zero: 5 vira "R$ 0,5"
+-     return f"{sinal}R$ {reais:,}".replace(",", ".") + f",{resto:02d}"
++     return f"{sinal}R$ {reais:,}".replace(",", ".") + f",{resto}"

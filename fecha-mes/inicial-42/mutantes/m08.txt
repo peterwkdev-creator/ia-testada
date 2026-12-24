@@ -1,0 +1,4 @@
+arquivo: relatorio.py
+o que muda: o negativo perde o sinal: -1230 vira "R$ 12,30"
+-     sinal = "-" if centavos < 0 else ""
++     sinal = ""

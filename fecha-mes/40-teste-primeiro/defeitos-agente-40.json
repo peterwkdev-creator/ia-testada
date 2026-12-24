@@ -1,0 +1,7 @@
+[
+ {
+  "nome": "d01_sem_palavra_vira_mercado",
+  "de": "    return OUTROS",
+  "para": "    return \"mercado\""
+ }
+]

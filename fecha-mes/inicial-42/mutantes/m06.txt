@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: o último dia do mês fica de fora (decisão 0003, data)
+-         if (lancamento["data"].year, lancamento["data"].month) == (ano, numero)
++         if (lancamento["data"].year, lancamento["data"].month) == (ano, numero) and (lancamento["data"] + datetime.timedelta(days=1)).month == numero

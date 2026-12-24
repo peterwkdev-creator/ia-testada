@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: passa a diferenciar maiúscula: "MERCADO BOM DIA" vira "outros"
+-     decomposto = unicodedata.normalize("NFKD", texto.casefold())
++     decomposto = unicodedata.normalize("NFKD", texto)

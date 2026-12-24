@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: descrição sem palavra-chave vira "mercado" em vez de "outros"
+-     return OUTROS
++     return "mercado"

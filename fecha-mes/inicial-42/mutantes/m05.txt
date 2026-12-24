@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: meio centavo arredonda para baixo (R$ 5,005 vira R$ 5,00)
+-     return (2 * total + dias) // (2 * dias)
++     return (2 * total + dias - 1) // (2 * dias)

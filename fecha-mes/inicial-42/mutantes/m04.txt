@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: o lançamento substitui o total da categoria em vez de somar
+-         totais[categorizar(item["descricao"])] += item["centavos"]
++         totais[categorizar(item["descricao"])] = item["centavos"]

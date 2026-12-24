@@ -1,0 +1,4 @@
+arquivo: fecha_mes.py
+o que muda: soma o valor sem sinal: o estorno soma em vez de abater (decisão 0001)
+-         totais[categorizar(item["descricao"])] += item["centavos"]
++         totais[categorizar(item["descricao"])] += abs(item["centavos"])

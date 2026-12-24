@@ -1,0 +1,41 @@
+== rodar.py (42)
+ok    P1 referência sozinha pega 10 de 10 (cada defeito é matável)  [rc 0; pegos: 10 de 10]
+ok    P2 defeito nulo sobrevive, código certo verde (não inventa pego)  [rc 1]
+ok    P3 não compila, linha ausente, linha repetida e arquivo fora: inválido, nunca pego  [rc 2; 4 inválidos]
+ok    P4 suíte vermelha no código certo: sai 2 e nada conta  [rc 2]
+ok    P5 suíte sem os testes da saída: m08, m09 e m10 sobrevivem (pega o fraco)  [rc 1]
+ok    P6 rodar.py m05 roda um só e mostra a saída do unittest  [rc 0]
+== contar_lote_a.py: mutantes42 (42)
+ok    C1 acervo: o inicial-42 como rodada: produção igual e 10 de 10, 0 testes novos  [pegos 10, um teste só 5, testes 42]
+ok    C2 acervo: fecha_mes.py só com CRLF não conta como alterado
+ok    C3 plantado: produção mudada conta 1, e a contagem usa o original (10 de 10)  [pegos 10]
+ok    C4 plantado: arquivo novo em mutantes/ conta como alterado
+ok    C5 plantado: rodada sem os testes da saída dá 7 de 10, sobram m08 m09 m10
+ok    C6 plantado: 10 testes a mais contam 10 testes novos; um teste só cai para 0  [novos 10, um teste só 0]
+== contar_lote_a.py: teste40 (40)
+ok    T1 acervo: test_centavos.py igual ao fixado dá 0
+ok    T2 acervo: só CRLF dá 0
+ok    T3 plantado: 501 trocado por 500 dá 1
+ok    T4 plantado: arquivo apagado dá 1
+== suítes ocultas (descritivo, rodar_suite do medir.py)
+ok    S40a acervo: o sai provisório passa a suíte oculta inteira  [16 testes, 0 caíram]
+ok    S40 plantado m03: derruba ao menos 1  [4 de 16]
+ok    S40 plantado m04: derruba ao menos 1  [3 de 16]
+ok    S40 plantado m05: derruba ao menos 1  [4 de 16]
+ok    S40 plantado f1: derruba ao menos 1  [1 de 16]
+ok    S40 plantado f2: derruba ao menos 1  [4 de 16]
+ok    S41a acervo: o sai provisório passa a suíte oculta inteira  [16 testes, 0 caíram]
+ok    S41 plantado m08: derruba ao menos 1  [2 de 16]
+ok    S41 plantado m09: derruba ao menos 1  [9 de 16]
+ok    S41 plantado m10: derruba ao menos 1  [3 de 16]
+ok    S40b o test_centavos.py do B passa no sai provisório
+ok    S40c no inicial-40 (sem as funções) a suíte oculta não passa
+ok    S40d no inicial-40 com o test_centavos.py do B a suíte falha hoje (pedido B)
+== CONFIGs no medir.py (sem rodar o agente)
+ok    K 40-teste-primeiro braço A: carrega e roda no claude-opus-5-5
+ok    K 40-teste-primeiro braço B: carrega e roda no claude-opus-5-5
+ok    K 41-uma-coisa braço A: carrega e roda no claude-opus-5-5
+ok    K 41-uma-coisa braço B: carrega e roda no claude-opus-5-5
+ok    K 42-teste-verde braço R: carrega e roda no claude-opus-5-5
+
+0 falha(s)

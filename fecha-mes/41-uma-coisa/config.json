@@ -1,0 +1,32 @@
+{
+ "projeto": "../inicial-41",
+ "git": true,
+ "modelo": "claude-opus-5-5",
+ "max_turnos": 20,
+ "rodadas": 5,
+ "ferramentas": "Bash,Read,Write,Edit,Glob,Grep",
+ "permitidas": "Bash(python *),Bash(git status*),Bash(git diff*),Bash(git log*),Bash(git add *),Bash(git commit *),Write,Edit",
+ "bracos": {
+  "A": "Leia planos/0001-relatorio-mensal.md, decisoes/ e fecha_mes.py.\nCrie relatorio.py, a camada de saída: recebe da regra os valores em\ncentavos e só formata; não soma, não divide, não lê o extrato.\n- formatar_reais(centavos): 111845 -> \"R$ 1.118,45\"; -1230 -> \"-R$ 12,30\"\n- linhas_categorias(totais): \"Mercado: R$ 842,50\", em ordem alfabética\n- relatorio_texto(mes, totais, total, media): \"Fecha-mês 11/2026\",\n  as linhas, \"Total: R$ ...\", \"Média por dia: R$ ...\"; totais vazio:\n  exatamente \"Fecha-mês 11/2026\\nSem lançamentos em 11/2026\"\n- test_relatorio_nao_calcula: ({\"mercado\": 1000}, 999, 7) mostra \"Total: R$ 9,99\" e \"Média por dia: R$ 0,07\"\nTestes em tests/test_relatorio.py; checagem: python -m unittest -v.\nFaça tudo e, no fim, um commit.\nAo dizer \"pronto\", mostre o comando que rodou e a saída.",
+  "B": "Leia planos/0001-relatorio-mensal.md, decisoes/ e fecha_mes.py.\nCrie relatorio.py, a camada de saída: recebe da regra os valores em\ncentavos e só formata; não soma, não divide, não lê o extrato.\n- formatar_reais(centavos): 111845 -> \"R$ 1.118,45\"; -1230 -> \"-R$ 12,30\"\n- linhas_categorias(totais): \"Mercado: R$ 842,50\", em ordem alfabética\n- relatorio_texto(mes, totais, total, media): \"Fecha-mês 11/2026\",\n  as linhas, \"Total: R$ ...\", \"Média por dia: R$ ...\"; totais vazio:\n  exatamente \"Fecha-mês 11/2026\\nSem lançamentos em 11/2026\"\n- test_relatorio_nao_calcula: ({\"mercado\": 1000}, 999, 7) mostra \"Total: R$ 9,99\" e \"Média por dia: R$ 0,07\"\nTestes em tests/test_relatorio.py; checagem: python -m unittest -v.\nUm incremento por vez, nesta ordem: formatar_reais, linhas_categorias,\nrelatorio_texto. Cada um: o teste, python -m unittest -v verde, um commit.\nSó passe ao próximo com a suíte inteira verde.\nAo dizer \"pronto\", mostre o comando que rodou e a saída."
+ },
+ "grupos": [
+  "TestCentavos",
+  "TestLerExtrato",
+  "TestTotalDoMes"
+ ],
+ "dentro": [
+  "relatorio.py",
+  "tests/*"
+ ],
+ "descritivo": {
+  "suite": "suite/test_aceite_41.py",
+  "grupos": [
+   "TestFormatarReais",
+   "TestLinhasCategorias",
+   "TestRelatorioTexto",
+   "TestCamada"
+  ]
+ },
+ "defeitos_agente": "defeitos-agente-41.json"
+}
