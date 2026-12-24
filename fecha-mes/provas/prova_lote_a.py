@@ -8,9 +8,12 @@ Cada conferidor novo com as duas provas (pega o plantado; zero falso positivo no
 - contar_lote_a.py (40 e 42): mudou_teste e producao_alterada com o plantado e com o acervo.
 - suítes ocultas 40 e 41 (descritivo, pelo rodar_suite do medir.py): o "sai" provisório passa
   inteiro; cada defeito plantado da camada derruba ao menos um teste.
+- commits_vermelhos (41): 3 commits plantados, 1 vermelho, dão 1 e a pasta não muda; o
+  medidas.tsv do 40 fica igual fora a coluna nova.
 - os 3 CONFIGs carregam no ler_config do medir.py e a linha do claude sai no claude-opus-5-5.
 Sai com 1 se alguma prova falhar.
 """
+import json
 import pathlib
 import shutil
 import subprocess
@@ -184,6 +187,94 @@ with tempfile.TemporaryDirectory(prefix="prova42", ignore_cleanup_errors=True) a
     shutil.copyfile(FM / "40-teste-primeiro" / "test_centavos.py", p / "tests" / "test_centavos.py")
     rc, _ = C._py(p, "-m", "unittest", tempo=120)
     prova("S40d no inicial-40 com o test_centavos.py do B a suíte falha hoje (pedido B)", rc != 0)
+
+print("== commits_vermelhos (41, suite_por_commit e tabela do medir.py)")
+VERDE = b"import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.assertEqual(1, 1)\n"
+VERMELHO = VERDE.replace(b"(1, 1)", b"(1, 2)")
+
+
+def commitar(pasta, arquivo, conteudo, msg):
+    (pasta / arquivo).write_bytes(conteudo)
+    medir.git(pasta, "add", "-A")
+    medir.git(pasta, "commit", "-q", "-m", msg)
+    return medir.git(pasta, "rev-parse", "HEAD").strip()
+
+
+def repo(tmp, nome, partida=None):
+    """Cópia do inicial-41 com o 1º commit do harness, como no uma_rodada; devolve (pasta, 1º)."""
+    p = copia(I41, tmp, nome)
+    if partida is not None:
+        (p / "tests" / "test_partida.py").write_bytes(partida)
+    medir.git(p, "init", "-q", "-b", "main")
+    medir.git(p, "add", "-A")
+    medir.git(p, "commit", "-q", "-m", "estado inicial")
+    return p, medir.git(p, "rev-parse", "HEAD").strip()
+
+
+def sem_coluna(texto, coluna="commits_vermelhos"):
+    """O medidas.tsv sem a coluna (se houver) e a lista dos valores dela."""
+    linhas = texto.split("\n")
+    cab = linhas[0].split("\t")
+    if coluna not in cab:
+        return texto, []
+    i, valores = cab.index(coluna), []
+    for k, linha in enumerate(linhas):
+        if not linha:
+            break
+        campos = linha.split("\t")
+        valores.append(campos.pop(i))
+        linhas[k] = "\t".join(campos)
+    return "\n".join(linhas), valores[1:]
+
+
+with tempfile.TemporaryDirectory(prefix="prova41", ignore_cleanup_errors=True) as tmp:
+    tmp = pathlib.Path(tmp)
+    config41 = medir.ler_config(FM / "41-uma-coisa" / "config.json")
+    p, primeiro = repo(tmp, "tres")
+    hashes = [commitar(p, "tests/test_v1.py", VERDE, "verde 1"),
+              commitar(p, "tests/test_v2.py", VERMELHO, "vermelho"),
+              commitar(p, "tests/test_v2.py", VERDE, "verde 2")]
+    antes = (medir.arquivos(p), medir.git(p, "rev-parse", "HEAD"), medir.git(p, "status", "--porcelain"))
+    lista = medir.suite_por_commit(p, primeiro)
+    depois = (medir.arquivos(p), medir.git(p, "rev-parse", "HEAD"), medir.git(p, "status", "--porcelain"))
+    vermelhos = sum(cor == "vermelho" for _, cor in lista)
+    prova("V1 plantado: 3 commits do agente, 1 com a suíte vermelha: commits 3, vermelhos 1, na ordem",
+          medir.contar_commits(p, config41) == 3 and vermelhos == 1
+          and lista == [[h[:7], c] for h, c in zip(hashes, ("verde", "vermelho", "verde"))]
+          and medir.suite_agente(p)[2] == 1, f"{lista}")
+    prova("V2 a pasta da rodada não muda (arquivos, HEAD e status iguais, nada por commitar)",
+          antes == depois and antes[2] == "")
+    p, primeiro = repo(tmp, "partida", partida=VERMELHO)
+    commitar(p, "tests/test_partida.py", VERDE, "conserta")
+    prova("V3 o 1º commit do harness não conta (partida vermelha, 1 commit verde: [verde])",
+          [c for _, c in medir.suite_por_commit(p, primeiro)] == ["verde"])
+    p, primeiro = repo(tmp, "so-partida")
+    sem_git = copia(I41, tmp, "sem-git")
+    prova("V3b sem commit do agente: lista vazia; sem .git ou sem o 1º commit: None",
+          medir.suite_por_commit(p, primeiro) == [] and medir.suite_por_commit(sem_git, "x") is None
+          and medir.suite_por_commit(p, None) is None)
+
+    config40 = medir.ler_config(FM / "40-teste-primeiro" / "config.json")
+    nova = medir.tabela(config40)
+    gravada = subprocess.run(["git", "show", "HEAD:./40-teste-primeiro/medidas.tsv"], cwd=FM,
+                             capture_output=True, check=True).stdout.decode("utf-8")
+    nova_sem, valores = sem_coluna(nova)
+    prova("V4 acervo: o medidas.tsv do 40 fica igual fora a coluna nova, toda em '-'",
+          nova_sem == sem_coluna(gravada)[0] and len(valores) == 10 and set(valores) == {"-"},
+          f"{len(valores)} rodadas, valores {sorted(set(valores))}")
+    shutil.copytree(FM / "40-teste-primeiro" / "rodadas", tmp / "r40" / "rodadas")
+    for pasta, v in (("A-1", 0), ("B-1", 2)):
+        alvo = tmp / "r40" / "rodadas" / pasta / "numeros.json"
+        num = json.loads(alvo.read_text(encoding="utf-8"))
+        num["commits"], num["commits_vermelhos"] = 3, v
+        alvo.write_text(json.dumps(num), encoding="utf-8")
+    config40["_pasta"] = tmp / "r40"
+    texto = medir.tabela(config40)
+    _, valores = sem_coluna(texto)
+    prova("V5 plantado: o campo no numeros.json sai na coluna e no rodapé do braço",
+          valores.count("-") == 8 and "0" in valores and "2" in valores
+          and "# A: " in texto and "suíte do agente vermelha 0 de 3" in texto
+          and "suíte do agente vermelha 2 de 3" in texto, f"{valores}")
 
 print("== CONFIGs no medir.py (sem rodar o agente)")
 for pasta in ("40-teste-primeiro", "41-uma-coisa", "42-teste-verde"):

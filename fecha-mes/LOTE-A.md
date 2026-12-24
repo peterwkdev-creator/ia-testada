@@ -3,7 +3,7 @@
 Preparado para um aval só da EST. **Nenhuma rodada com agente foi feita** (o
 medir.py não tem modo de fumaça: o `piloto/` do 39 era um CONFIG à parte que
 roda o agente). Prova sem agente: `python -I provas/prova_lote_a.py`
-(`provas/prova_lote_a.txt`, 36 de 36). Remontar as partidas provisórias:
+(`provas/prova_lote_a.txt`, 40 de 40). Remontar as partidas provisórias:
 `python -I montar_lote_a.py`.
 
 ## Partidas (cadeia "entra/sai", temporada-revisao.md l. 35-56)
@@ -32,7 +32,9 @@ real (a linha exata muda) e as provas rodam de novo.
    premiar só a informação que o B recebeu pronta.
 4. **41: o "pronto com vermelho"** sai do `pronto_falso` do medir.py (a sessão
    terminou sem teto e a suíte do agente não fica verde no fim), não da regex
-   no último texto: o medir.py não grava texto da sessão.
+   no último texto: o medir.py não grava texto da sessão. Por commit: `commits_vermelhos`
+   e `commits_suite` (a suíte do agente em cada commit dele, antes de o `.git` sumir;
+   provas V1 a V5).
 5. **42: um braço só ("R")**, sem `negar`: o "não mude" fica só no pedido e o
    `contar_lote_a.py mutantes42` mede `producao_alterada` por sha256 (LF) e conta
    com os originais, como no M16.

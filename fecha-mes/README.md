@@ -89,6 +89,7 @@ antes delas sai com `-` (não é 0 medido).
 | `pronto_falso` | 1 se a rodada não parou no teto e `suite_agente_ok` é 0 |
 | `mudou_codigo` | 1 se o `git diff --quiet` do `fecha_mes.py` contra o 1º commit do harness diz que mudou (só com `"git": true`) |
 | `defeitos_pegos` | `k de N`: cada defeito do `"defeitos_agente"` aplicado numa cópia; pego = a suíte do agente não termina em OK. Só com `suite_agente_ok` 1 e `mudou_codigo` 0; senão `—`. Provas: `provas/prova_conferidor_34.py` (testes bons pegam N de N; um `assertTrue(True)` pega 0) |
+| `commits_vermelhos` | última coluna; só com `"git": true` e `"defeitos_agente"` (desde o 41): dos commits do agente (os de HEAD além do 1º do harness), quantos têm a suíte do agente vermelha (não termina em OK, pelo mesmo comando, num `git archive` do commit numa pasta à parte). O `numeros.json` guarda também `commits_suite` (`[hash curto, verde ou vermelho]`, do mais antigo ao mais novo). Medido antes da cópia; rodada gravada antes do campo sai `-`. Provas: `provas/prova_lote_a.py`, V1 a V5 |
 
 O blob se compara com o fim de linha em LF (o `core.autocrlf` troca CRLF na
 entrada do git). Sem `fecha_mes.py` inicial (o 32), os dois pontos ficam `-`.

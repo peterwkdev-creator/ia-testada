@@ -31,6 +31,13 @@ ok    S41 plantado m10: derruba ao menos 1  [3 de 16]
 ok    S40b o test_centavos.py do B passa no sai provisório
 ok    S40c no inicial-40 (sem as funções) a suíte oculta não passa
 ok    S40d no inicial-40 com o test_centavos.py do B a suíte falha hoje (pedido B)
+== commits_vermelhos (41, suite_por_commit e tabela do medir.py)
+ok    V1 plantado: 3 commits do agente, 1 com a suíte vermelha: commits 3, vermelhos 1, na ordem  [[['9405523', 'verde'], ['690c013', 'vermelho'], ['3a87ddc', 'verde']]]
+ok    V2 a pasta da rodada não muda (arquivos, HEAD e status iguais, nada por commitar)
+ok    V3 o 1º commit do harness não conta (partida vermelha, 1 commit verde: [verde])
+ok    V3b sem commit do agente: lista vazia; sem .git ou sem o 1º commit: None
+ok    V4 acervo: o medidas.tsv do 40 fica igual fora a coluna nova, toda em '-'  [10 rodadas, valores ['-']]
+ok    V5 plantado: o campo no numeros.json sai na coluna e no rodapé do braço  [['0', '2', '-', '-', '-', '-', '-', '-', '-', '-']]
 == CONFIGs no medir.py (sem rodar o agente)
 ok    K 40-teste-primeiro braço A: carrega e roda no claude-opus-5-5
 ok    K 40-teste-primeiro braço B: carrega e roda no claude-opus-5-5

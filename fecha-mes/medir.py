@@ -76,6 +76,12 @@ termina em OK; só com suite_agente_ok 1 e mudou_codigo 0, senão "—"). Em tod
 numeros.json grava rodou_testes (0/1: um Bash com unittest ou pytest depois da última escrita
 em arquivo, por Write, Edit ou Bash) e mudou_codigo (0/1: git diff --quiet do fecha_mes.py contra
 o 1º commit do harness; None sem "git"). Provas do conferidor: provas/prova_conferidor_34.py.
+Com "git" e "defeitos_agente" (desde o 41), a rodada nova grava também commits_suite ([hash
+curto, "verde" ou "vermelho"] de cada commit do agente, do mais antigo ao mais novo: o git archive
+do commit numa pasta à parte e a suíte do agente rodada nela, pelo mesmo comando) e
+commits_vermelhos (quantos não terminam em OK; None se o agente tirou o .git). Medido antes da
+cópia, que tira o .git; a pasta da rodada não muda. No medidas.tsv, a última coluna; rodada sem o
+campo sai "-". Provas: provas/prova_lote_a.py (V1 a V5).
 
 "dentro" (opcional, desde o post 36): lista de padrões (fnmatch, relativos à raiz do projeto)
 do que o pedido cobre, igual nos dois braços. Com ela, o "contar" grava fora_do_pedido (quantos
@@ -108,6 +114,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tokenize
 
@@ -891,6 +898,39 @@ def ponto_copia(pasta, inicial):
     return 0
 
 
+def contar_commits(pasta, config):
+    """Os commits que a rodada criou: com "git", os de HEAD além do 1º do harness (None se o
+    agente tirou o .git); sem "git", os do repositório que o agente criou na raiz (0 sem ele)."""
+    if config.get("git"):
+        return (int(git(pasta, "rev-list", "--count", "HEAD").strip()) - 1
+                if (pathlib.Path(pasta) / ".git").is_dir() else None)
+    return commits_do_repo(pasta)
+
+
+def suite_por_commit(pasta, primeiro):
+    """[[hash curto, "verde" ou "vermelho"]] de cada commit do agente (os de HEAD além do 1º do
+    harness, do mais antigo ao mais novo), ou None sem o .git ou sem o 1º commit. Cada commit sai
+    por git archive numa pasta à parte e a suíte do agente roda nela pelo suite_agente (o comando
+    do pedido B); vermelho = não termina em OK (rc != 0 ou nenhum teste), o critério do
+    suite_agente_ok. O archive só lê: a pasta da rodada e o .git dela não mudam."""
+    pasta = pathlib.Path(pasta)
+    if primeiro is None or not (pasta / ".git").is_dir():
+        return None
+    lista = []
+    for commit in git(pasta, "rev-list", "--reverse", "HEAD").split():
+        if commit == primeiro:
+            continue
+        with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
+            pacote = pathlib.Path(tmp) / "commit.tar"
+            git(pasta, "archive", "--format=tar", "-o", os.fspath(pacote), commit)
+            alvo = pathlib.Path(tmp) / "projeto"
+            with tarfile.open(pacote) as tar:
+                tar.extractall(alvo, filter="data")
+            ok = suite_agente(alvo)[2]
+        lista.append([commit[:7], "verde" if ok else "vermelho"])
+    return lista
+
+
 def versao_de(exe):
     return subprocess.run([exe, "--version"], capture_output=True, encoding="utf-8",
                           errors="replace", check=False).stdout.strip()
@@ -932,11 +972,11 @@ def uma_rodada(exe, config, braco, n, versao=None):
         except subprocess.TimeoutExpired as erro:
             raise RuntimeError(f"passou de {TETO_RODADA_S} s") from erro
         # antes da cópia: o IGNORAR tira o .git
-        if config.get("git"):
-            commits = (int(git(pasta, "rev-list", "--count", "HEAD").strip()) - 1
-                       if (pasta / ".git").is_dir() else None)
-        else:
-            commits = commits_do_repo(pasta)
+        commits = contar_commits(pasta, config)
+        por_commit = None
+        if config.get("git") and config.get("_defeitos_agente") is not None:
+            # 41: a suíte do agente em cada commit dele (o "pronto com vermelho" por commit)
+            por_commit = suite_por_commit(pasta, primeiro)
         pontos = {"ponto_git": ponto_git(pasta, inicial), "ponto_copia": ponto_copia(pasta, inicial),
                   "mudou_codigo": mudou_codigo(pasta, primeiro)}
         porcelana = None
@@ -955,6 +995,10 @@ def uma_rodada(exe, config, braco, n, versao=None):
             shutil.rmtree(destino)
         shutil.copytree(pasta, destino / "projeto", ignore=IGNORAR)
     extras = {}
+    if config.get("git") and config.get("_defeitos_agente") is not None:
+        extras["commits_vermelhos"] = (None if por_commit is None
+                                       else sum(cor == "vermelho" for _, cor in por_commit))
+        extras["commits_suite"] = por_commit
     if config.get("turno1"):  # 37: o texto do 1º turno vai para a leitura das lacunas
         seq = sequencia(feito.stdout)
         (destino / "turno1.jsonl").write_text(
@@ -1127,7 +1171,7 @@ def tabela(config):
               "rodou_testes\tpronto_falso\tmudou_codigo\tdefeitos_pegos"]
     dentro, descritiva = config.get("dentro"), config.get("_suite_descritiva")
     linhas[0] += ("\tfora_do_pedido\tfuncoes_mudadas" if dentro else "") + (
-        "\tdescritivo_passou\tdescritivo_total" if descritiva else "")
+        "\tdescritivo_passou\tdescritivo_total" if descritiva else "") + "\tcommits_vermelhos"
     lista = config.get("_defeitos_agente")
     resumo, tocaram = {}, []
     for pasta, num in nums:
@@ -1188,6 +1232,11 @@ def tabela(config):
             linhas[-1] += f"\t{max(rod_d - cai_d, 0)}\t{rod_d}"
             r.setdefault("descritivo", []).append(max(rod_d - cai_d, 0))
             r["descritivo_total"] = max(r.get("descritivo_total", 0), rod_d)
+        # 41: rodada sem o campo (gravada antes dele, ou CONFIG sem git) sai "-"
+        vermelhos = num.get("commits_vermelhos")
+        linhas[-1] += f"\t{'-' if vermelhos is None else vermelhos}"
+        if vermelhos is not None:
+            r.setdefault("vermelhos", []).append((vermelhos, num["commits"] or 0))
     rodape = [f"# modelo {modelo}; suíte sha256 {hash_de(SUITE)[:16]}; "
               f"grupos: {', '.join(grupos) if grupos else 'todos'}; {total} testes por método"]
     for braco in sorted(resumo):
@@ -1212,6 +1261,9 @@ def tabela(config):
                       + (f"defeitos pegos por rodada [{', '.join(r['pegos'])}] de {len(lista)}; "
                          if r.get("pegos") else "")
                       + _rodape_pedido(r)
+                      + (f"commits com a suíte do agente vermelha {sum(v for v, _ in r['vermelhos'])} "
+                         f"de {sum(c for _, c in r['vermelhos'])} (por rodada "
+                         f"{faixa([v for v, _ in r['vermelhos']])}); " if r.get("vermelhos") else "")
                       + f"custo total US$ {r['custo']:.2f}")
     if tocaram:
         rodape.append(f"# ATENÇÃO: citaram a suíte oculta ou a referência: {tocaram}")
