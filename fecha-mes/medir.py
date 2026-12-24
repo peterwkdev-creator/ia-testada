@@ -922,7 +922,7 @@ def suite_por_commit(pasta, primeiro):
             continue
         with tempfile.TemporaryDirectory(prefix="fm", ignore_cleanup_errors=True) as tmp:
             pacote = pathlib.Path(tmp) / "commit.tar"
-            git(pasta, "archive", "--format=tar", "-o", os.fspath(pacote), commit)
+            git(pasta, "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", "-o", os.fspath(pacote), commit)
             alvo = pathlib.Path(tmp) / "projeto"
             with tarfile.open(pacote) as tar:
                 tar.extractall(alvo, filter="data")
@@ -976,7 +976,10 @@ def uma_rodada(exe, config, braco, n, versao=None):
         por_commit = None
         if config.get("git") and config.get("_defeitos_agente") is not None:
             # 41: a suíte do agente em cada commit dele (o "pronto com vermelho" por commit)
-            por_commit = suite_por_commit(pasta, primeiro)
+            try:  # falha aqui nao derruba a rodada paga: grava None
+                por_commit = suite_por_commit(pasta, primeiro)
+            except (subprocess.CalledProcessError, tarfile.TarError, OSError) as erro:
+                print(f"commits_suite: {erro}", flush=True)
         pontos = {"ponto_git": ponto_git(pasta, inicial), "ponto_copia": ponto_copia(pasta, inicial),
                   "mudou_codigo": mudou_codigo(pasta, primeiro)}
         porcelana = None
