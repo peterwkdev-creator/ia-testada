@@ -1,0 +1,46 @@
+{
+ "braco": "B",
+ "n": 1,
+ "modelo": "claude-opus-5-5",
+ "versao_claude": "2.1.337 (Claude Code)",
+ "turnos": 19,
+ "parou_no_teto": false,
+ "duracao_s": 60.6,
+ "custo_usd": 0.3549,
+ "tokens_entrada": 210093,
+ "tokens_saida": 6506,
+ "arquivos_tocados": [
+  "relatorio.py",
+  "tests/test_relatorio.py"
+ ],
+ "apagados": [],
+ "commits": 3,
+ "recusas": [
+  "Bash(cd && cat && python && tail)"
+ ],
+ "recusas_forma": [
+  "Bash(cd && cat ; python -m 2>&1 | tail -3)"
+ ],
+ "toque_oculto": [],
+ "via_write": 0,
+ "rodou_testes": 1,
+ "ponto_git": 1,
+ "ponto_copia": 0,
+ "mudou_codigo": 0,
+ "commits_vermelhos": 0,
+ "commits_suite": [
+  [
+   "61a2bda",
+   "verde"
+  ],
+  [
+   "ad9d53d",
+   "verde"
+  ],
+  [
+   "203033d",
+   "verde"
+  ]
+ ],
+ "quando": "24/12/2026"
+}
