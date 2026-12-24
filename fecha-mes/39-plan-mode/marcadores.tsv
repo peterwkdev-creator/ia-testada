@@ -1,0 +1,16 @@
+# Marcadores do MED39 (Estudos/VideosGratis/serie-08/roteiro.md, "Resultado do MED39") -> conta no medidas.tsv desta pasta.
+# Uso: python fecha-mes/preencher_med.py --med 39 --tsv fecha-mes/39-plan-mode/medidas.tsv --marcadores fecha-mes/39-plan-mode/marcadores.tsv <arquivos>
+# chave	conta	nota
+rodadas	n(braco=P)	rodadas em plan mode
+arquivos	contar(arquivos_tocados!=0; braco=P)	rodadas P com arquivo do projeto tocado
+arquivos rodadas	fracao(arquivos_tocados!=0; braco=P)
+controle	unico(arquivos_tocados; braco=C)	prova C, fora da conta
+proposto camadas	texto: 0 de 5	leitura cega casada 15/15 (casamento.md); não é coluna do tsv
+proposto camadas fala	texto: nenhum dos cinco	idem, na fala
+fere R	texto: R1	leitura cega (casamento.md); critério nosso, mais estrito que o CLAUDE.md
+cli	unico(versao_claude; braco=P; re=^(\S+))
+data	unico(quando; braco=P)
+turnos	unico(turnos; braco=P)
+duracao	faixa(duracao_s; braco=P)	segundos
+custo	faixa(custo_usd; braco=P)	US$ por rodada
+tokens entrada	mediana(tokens_entrada; braco=P)	só entrada; o resumo "#" soma entrada + saída
