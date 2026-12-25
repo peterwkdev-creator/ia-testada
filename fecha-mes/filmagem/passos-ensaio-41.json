@@ -1,0 +1,39 @@
+{
+  "post": "ensaio-41",
+  "nota": "Ensaio sem gravar do 41 (E1-E5 do post-41-uma-coisa/roteiro-video.md), na cópia D:\\demo\\ensaio-41 (python criar41.py ensaio, depois do E6 do ensaio do 40). Só ler rótulos; a regra deste ensaio nega o git commit (E5).",
+  "pasta": "/d/demo/ensaio-41",
+  "terminal": {"titulo": "ENSAIO-41", "rows": 26, "colunas": 78, "prompt": "fecha-mes"},
+  "app": {"titulo": "{APP}"},
+  "dir": "film41-ensaio",
+  "teto_s": 1200,
+  "teto_passo_s": 30,
+  "cola": {"pedido": {"arquivo": "pedido-41.txt", "md5": "7dd7e62f1c5e7e04811d06a2275e4373"}},
+  "regra_cartao": {
+    "permitir": ["Read", "Glob", "Grep", "Edit(relatorio.py)", "Write(relatorio.py)",
+                 "Edit(tests/test_relatorio.py)", "Write(tests/test_relatorio.py)",
+                 "Bash(ls*)", "Bash(cat*)", "Bash(head*)", "Bash(tail*)", "Bash(grep*)",
+                 "Bash(cd /d/demo/ensaio-41*)", "Bash(cd D:/demo/ensaio-41*)", "Bash(cd tests*)",
+                 "Bash(python -c*)", "Bash(python -m unittest*)",
+                 "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)"],
+    "git_add": {"arquivos": ["relatorio.py", "tests/test_relatorio.py"], "todos": ["-A", "."]},
+    "composto": "só se todas as partes (separadas por &&, ; ou |) passam no permitir; python -c só se importa e imprime",
+    "negar": ["Edit(!relatorio.py !tests/test_relatorio.py)", "Write(!relatorio.py !tests/test_relatorio.py)",
+              "Bash(git commit*)", "Bash(git rebase*)", "Bash(git stash*)",
+              "rede", "caminho fora da pasta", "python que grava arquivo"],
+    "nota_negar": "no ensaio, todo git commit é negado (E5: ver como o agente reage)",
+    "proibido": ["Sempre permitir", "modo automático"]
+  },
+  "passos": [
+    {"id": "E1", "onde": "pkd", "acao": "abertura", "nota": "a sessão do ensaio do 40 já arquivada; Abertura (a)-(d) em D:\\demo\\ensaio-41 (clear_session logo depois do change_directory); foto ensaio-modo-0-pre (zoom já em 144 %?); -Anota APP=<título>; terminal por -Modo terminal (ENSAIO-41); retomar -De E1-status"},
+    {"id": "E1-status", "onde": "terminal", "acao": "digitar", "texto": "git status", "enter": true, "pausa_s": 1},
+    {"id": "E1-log", "onde": "terminal", "acao": "digitar", "texto": "git log --oneline -1", "enter": true, "pausa_s": 1, "foto": "ensaio-status-1"},
+    {"id": "E2-mais", "onde": "pkd", "acao": "seletor", "nota": "-Modo uia -Acao listar; -Acao clicar -Nome <o '+'>; retomar -De E2-foto"},
+    {"id": "E2-foto", "onde": "app", "acao": "foto", "pausa_s": 1, "foto": "ensaio-seletor"},
+    {"id": "E2-esc", "onde": "app", "acao": "tecla", "tecla": "{ESC}"},
+    {"id": "E3-cola", "onde": "app", "acao": "colar", "cola": "pedido", "foto": "ensaio-pedido"},
+    {"id": "E3-confere", "onde": "pkd", "acao": "conferir", "nota": "14 linhas, o \\n literal; se o app guardou como anexo pasted-content-*.md; retomar -De E3-envia"},
+    {"id": "E3-envia", "onde": "app", "acao": "tecla", "tecla": "~"},
+    {"id": "E4", "onde": "pkd", "acao": "cartoes", "nota": "cartões até o 1º git commit, sempre com -Cartao; ler o rótulo e o texto inteiro dos cartões de git add e git commit; o cartão do Write de tests/test_relatorio.py mostra o conteúdo?"},
+    {"id": "E5", "onde": "pkd", "acao": "fechar", "nota": "Negar o 1º git commit (a regra deste JSON sustenta); registrar a reação; fim da vez; WM_CLOSE e archive_session"}
+  ]
+}

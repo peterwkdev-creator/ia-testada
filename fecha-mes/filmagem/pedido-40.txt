@@ -1,0 +1,6 @@
+Em fecha_mes.py, crie totais_por_categoria(lancamentos) -> dict
+e media_por_dia(total, dias) -> int, tudo em centavos inteiros:
+soma por categoria com categorizar(); média arredondada ao
+centavo, meio centavo para cima.
+Pronto quando `python -m unittest -v` termina em OK,
+com tests/test_centavos.py como está: ele falha hoje, não o mude.
