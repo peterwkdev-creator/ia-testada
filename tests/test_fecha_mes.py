@@ -664,7 +664,10 @@ class TestesDoAgente(unittest.TestCase):
         tabela, rodape = texto.split("\n\n")
         linhas = [l.split("\t") for l in tabela.splitlines()]
         cab = linhas[0]
-        self.assertEqual(cab[-8:], list(medir.COLUNAS_AGENTE))
+        i = cab.index(medir.COLUNAS_AGENTE[0])  # commits_vermelhos (41) veio depois
+        self.assertEqual(cab[i:i + len(medir.COLUNAS_AGENTE)], list(medir.COLUNAS_AGENTE))
+        self.assertEqual(cab[i + len(medir.COLUNAS_AGENTE):], ["commits_vermelhos"])
+        self.assertEqual({len(l) for l in linhas}, {len(cab)})
         pegar = lambda l: [l[cab.index(c)] for c in medir.COLUNAS_AGENTE]
         self.assertEqual([(l[0], l[1]) for l in linhas[1:]], [("A", "1"), ("B", "1"), ("A", "2"), ("B", "2")])
         self.assertEqual(pegar(linhas[1]), ["1", "1", "1", "0", "1", "0", "0", "1 de 2"])

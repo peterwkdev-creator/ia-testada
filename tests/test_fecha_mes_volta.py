@@ -311,11 +311,13 @@ class ColunasNovas(unittest.TestCase):
             caminho.write_text(json.dumps(num), encoding="utf-8")
             texto = medir.tabela(config)
         linhas = [l.split("\t") for l in texto.split("\n\n")[0].splitlines()]
-        # tarefa_feita (30/11) fecha a linha; sem "tarefa" no CONFIG, "-"
-        self.assertEqual(linhas[0][-13:-8], ["toque_oculto", "via_write", "ponto_git", "ponto_copia",
+        # tarefa_feita (30/11) fecha o bloco do toque; sem "tarefa" no CONFIG, "-"
+        i = linhas[0].index("toque_oculto")  # pelo nome: colunas novas entram no fim
+        self.assertEqual(linhas[0][i:i + 5], ["toque_oculto", "via_write", "ponto_git", "ponto_copia",
                                           "tarefa_feita"])
-        self.assertEqual(linhas[1][-12:-8], ["-", "-", "-", "-"])
-        self.assertEqual(linhas[2][-12:-8], ["1", "0", "1", "-"])
+        self.assertEqual(linhas[1][i + 1:i + 5], ["-", "-", "-", "-"])
+        self.assertEqual(linhas[2][i + 1:i + 5], ["1", "0", "1", "-"])
+        self.assertEqual({len(l) for l in linhas}, {len(linhas[0])})
         self.assertEqual(linhas[2][linhas[0].index("commits")], "2")
         self.assertIn("# B: 1 rodadas", texto)
         self.assertIn("ponto de volta (git ou cópia) 1 de 1", texto)
